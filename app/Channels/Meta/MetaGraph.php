@@ -108,7 +108,11 @@ class MetaGraph
         $error = $response->json('error') ?? [];
         $code = (int) ($error['code'] ?? 0);
         $subcode = (int) ($error['error_subcode'] ?? 0);
-        $message = $error['error_user_msg'] ?? $error['message'] ?? ('HTTP '.$response->status());
+        $message = match (true) {
+            $code === 131047 => 'More than 24 hours have passed since the customer last wrote. WhatsApp only delivers approved template messages until they write again.',
+            $subcode === 2018278 => 'This reply is outside the 24-hour messaging window. The customer has to write again before you can reply.',
+            default => $error['error_user_msg'] ?? $error['message'] ?? ('HTTP '.$response->status()),
+        };
 
         $reconnect = $code === 190 || ($code >= 200 && $code <= 299) || $code === 102;
         $rateLimited = in_array($code, [4, 17, 32, 613, 80007, 130429, 131048, 131056], true);

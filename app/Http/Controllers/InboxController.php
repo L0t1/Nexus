@@ -61,33 +61,24 @@ class InboxController extends Controller
             ->latest()
             ->paginate(50);
 
-        $orders = $conversation->orders()
-            ->latest()
-            ->get();
+        $merchant = $request->user()->merchant;
 
-        // Pass available products so the order form can offer product selection
-        $products = OrderController::catalogFor($request->user()->merchant);
-
-        // Quick reply templates
-        $templates = $request->user()->merchant->replyTemplates()
-            ->orderByDesc('usage_count')
-            ->get(['id', 'shortcut', 'name', 'body', 'category']);
-
-        // Pending scheduled messages for this conversation
-        $scheduledMessages = $request->user()->merchant->scheduledMessages()
-            ->where('conversation_id', $conversation->id)
-            ->where('status', 'pending')
-            ->orderBy('scheduled_at')
-            ->get();
-
+        // Closures are skipped on the page's partial reloads (polling).
         return Inertia::render('Inbox/Show', [
             'conversation' => $conversation,
+            'replyWindow' => fn () => $conversation->replyWindow(),
             'messages' => $messages,
-            'orders' => $orders,
-            'products' => $products,
-            'couponsEnabled' => $request->user()->merchant->hasFeature('coupons'),
-            'templates' => $templates,
-            'scheduledMessages' => $scheduledMessages,
+            'orders' => fn () => $conversation->orders()->latest()->get(),
+            'products' => fn () => OrderController::catalogFor($merchant),
+            'couponsEnabled' => fn () => $merchant->hasFeature('coupons'),
+            'templates' => fn () => $merchant->replyTemplates()
+                ->orderByDesc('usage_count')
+                ->get(['id', 'shortcut', 'name', 'body', 'category']),
+            'scheduledMessages' => fn () => $merchant->scheduledMessages()
+                ->where('conversation_id', $conversation->id)
+                ->where('status', 'pending')
+                ->orderBy('scheduled_at')
+                ->get(),
         ]);
     }
 
@@ -128,7 +119,7 @@ class InboxController extends Controller
 
         return $outbound->retry($message)
             ? back()->with('success', 'Message queued again.')
-            : back()->with('error', 'Only failed messages can be retried.');
+            : back()->with('error', 'This message cannot be sent again: it has not failed, or the conversation has no connected channel.');
     }
 
     /**

@@ -92,6 +92,41 @@ class MessagingTest extends TestCase
         $this->assertNull($message->fresh()->error);
     }
 
+    public function test_a_reply_outside_the_whatsapp_window_fails_with_a_clear_reason(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['error' => ['message' => 'Re-engagement message', 'code' => 131047]], 400)]);
+        [$owner, $merchant] = $this->merchantWithOwner();
+        $channel = $this->channelFor($merchant, 'whatsapp');
+        $conversation = $this->conversationOn($channel, lastInbound: now()->subHours(30));
+
+        $this->actingAs($owner)->get("/inbox/{$conversation->id}")
+            ->assertInertia(fn ($page) => $page->where('replyWindow.open', false));
+
+        $this->actingAs($owner)->post("/inbox/{$conversation->id}/reply", ['body' => 'Still there?']);
+
+        $message = Message::where('direction', 'outbound')->firstOrFail();
+        $this->assertSame('failed', $message->status);
+        $this->assertStringContainsString('24 hours', $message->error);
+        $this->assertTrue($channel->fresh()->is_active, 'a closed window is not a broken connection');
+    }
+
+    public function test_other_merchants_cannot_retry_messages_or_read_media(): void
+    {
+        Http::fake();
+        [, $merchant] = $this->merchantWithOwner();
+        [$intruder] = $this->merchantWithOwner();
+        $conversation = $this->conversationOn($this->channelFor($merchant, 'whatsapp'));
+        $message = Message::create([
+            'conversation_id' => $conversation->id, 'channel_id' => $conversation->channel_id, 'contact_id' => $conversation->contact_id,
+            'direction' => 'outbound', 'type' => 'image', 'status' => 'failed', 'media' => ['whatsapp_media_id' => 'm1'],
+        ]);
+
+        $this->actingAs($intruder)->post("/inbox/messages/{$message->id}/retry")->assertNotFound();
+        $this->actingAs($intruder)->get("/inbox/media/{$message->id}")->assertNotFound();
+        $this->assertSame('failed', $message->fresh()->status);
+        Http::assertNothingSent();
+    }
+
     public function test_manual_conversations_record_replies_without_sending(): void
     {
         Http::fake();

@@ -253,10 +253,21 @@ function tryTranslateError(message) {
   return message;
 }
 
+// The same flash can arrive twice (the redirect and a poll landing together):
+// show each message once within a few seconds.
+const recentFlash = new Map();
+function flashOnce(kind, message) {
+  const key = `${kind}|${message}`;
+  const last = recentFlash.get(key);
+  if (last && Date.now() - last < 4000) return false;
+  recentFlash.set(key, Date.now());
+  return true;
+}
+
 watch(() => page.props.flash, (flash) => {
   const { t } = useI18n();
-  if (flash?.success) addToast(t('common.success'), flash.success, 'success');
-  if (flash?.error) addToast(t('common.error'), flash.error, 'error');
+  if (flash?.success && flashOnce('success', flash.success)) addToast(t('common.success'), flash.success, 'success');
+  if (flash?.error && flashOnce('error', flash.error)) addToast(t('common.error'), flash.error, 'error');
 }, { deep: true, immediate: true });
 
 watch(() => page.props.errors, (errors) => {

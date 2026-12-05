@@ -44,11 +44,18 @@
         <div ref="messagesContainer" class="flex-1 overflow-y-auto p-5 space-y-3">
           <div v-for="msg in sortedMessages" :key="msg.id" :class="['flex', msg.direction === 'outbound' ? 'justify-end' : 'justify-start']">
             <div :class="['max-w-[85%] sm:max-w-[65%] px-4 py-3 text-sm', msg.direction === 'outbound' ? 'bubble-outbound text-white' : 'bubble-inbound text-nexus-200']">
-              <!-- Image message -->
-              <div v-if="msg.type === 'image' && msg.media?.url" class="mb-2 -mx-1 -mt-1">
-                <img :src="msg.media.url" :alt="msg.body || 'Image'" class="rounded-lg max-w-full max-h-64 object-contain cursor-pointer" @click="window.open(msg.media.url, '_blank')" />
-              </div>
-              <p v-if="msg.body" class="leading-relaxed">{{ msg.body }}</p>
+              <!-- Media -->
+              <template v-if="mediaSrc(msg)">
+                <a v-if="(msg.type === 'image' || msg.type === 'sticker') && !mediaFailed[msg.id]" :href="mediaSrc(msg)" target="_blank" rel="noopener" class="block mb-2 -mx-1 -mt-1">
+                  <img :src="mediaSrc(msg)" :alt="msg.body || $t('chat.image')" loading="lazy" class="rounded-lg max-w-full max-h-64 object-contain" @error="mediaFailed[msg.id] = true" />
+                </a>
+                <video v-else-if="msg.type === 'video'" :src="mediaSrc(msg)" controls preload="metadata" class="mb-2 rounded-lg max-w-full max-h-64"></video>
+                <audio v-else-if="msg.type === 'audio'" :src="mediaSrc(msg)" controls preload="none" class="mb-2 max-w-full"></audio>
+                <a v-else-if="msg.type === 'location'" :href="mediaSrc(msg)" target="_blank" rel="noopener" class="mb-2 inline-flex items-center gap-1.5 underline">📍 {{ $t('chat.openLocation') }}</a>
+                <a v-else-if="msg.type === 'document'" :href="mediaSrc(msg)" target="_blank" rel="noopener" class="mb-2 inline-flex items-center gap-1.5 underline">📄 {{ msg.media?.filename || $t('chat.openFile') }}</a>
+                <p v-if="mediaFailed[msg.id]" class="text-[11px] opacity-70">{{ $t('chat.mediaExpired') }}</p>
+              </template>
+              <p v-if="msg.body && !(msg.type === 'document' && msg.body === msg.media?.filename)" class="leading-relaxed whitespace-pre-line break-words">{{ msg.body }}</p>
               <div :class="['text-[10px] mt-1.5 flex items-center gap-1', msg.direction === 'outbound' ? 'text-white/50 justify-end' : 'text-nexus-600']">
                 {{ formatTime(msg.created_at) }}
                 <!-- AI-generated label -->
@@ -61,9 +68,19 @@
                   <svg v-if="msg.status === 'read'" class="w-3 h-3 text-accent-cyan" viewBox="0 0 16 16" fill="currentColor"><path d="M8.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L2.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093L8.95 4.992zm-.92 5.14.92.92a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 1 0-1.091-1.028L9.477 9.417l-.485-.486z"/></svg>
                   <!-- Delivered: Double Grey -->
                   <svg v-else-if="msg.status === 'delivered'" class="w-3 h-3" viewBox="0 0 16 16" fill="currentColor"><path d="M8.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L2.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093L8.95 4.992zm-.92 5.14.92.92a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 1 0-1.091-1.028L9.477 9.417l-.485-.486z"/></svg>
+                  <!-- Failed -->
+                  <span v-else-if="msg.status === 'failed'" class="font-semibold text-accent-rose">{{ $t('chat.notSent') }}</span>
+                  <!-- Queued: clock -->
+                  <svg v-else-if="msg.status === 'queued'" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" :aria-label="$t('chat.sending')"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  <!-- Logged: saved in Nexus only -->
+                  <span v-else-if="msg.status === 'logged'" :title="$t('chat.loggedHelp')">{{ $t('chat.logged') }}</span>
                   <!-- Sent: Single Grey -->
                   <svg v-else class="w-3 h-3" viewBox="0 0 16 16" fill="currentColor"><path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/></svg>
                 </span>
+              </div>
+              <div v-if="msg.direction === 'outbound' && msg.status === 'failed'" class="mt-2 rounded-lg bg-black/25 px-2.5 py-2 text-[11px] text-white/90 space-y-1.5" role="alert">
+                <p>{{ msg.error || $t('chat.failedGeneric') }}</p>
+                <button type="button" @click="retry(msg)" :disabled="retrying[msg.id]" class="font-semibold underline disabled:opacity-50">{{ $t('chat.retry') }}</button>
               </div>
               <!-- AI badge -->
               <div v-if="msg.ai_extraction" class="mt-3 px-3 py-2 rounded-xl bg-nexus-500/8 border border-nexus-500/15 text-xs space-y-0.5">
@@ -95,6 +112,11 @@
               </div>
             </div>
           </Transition>
+          <!-- Reply window (WhatsApp, Messenger, Instagram) -->
+          <div v-if="windowNotice" class="mb-2.5 rounded-xl px-3.5 py-2.5 text-xs flex items-start gap-2" :class="windowNotice.closed ? 'bg-accent-rose/10 text-accent-rose border border-accent-rose/20' : 'bg-accent-amber/10 text-accent-amber border border-accent-amber/20'" role="status">
+            <svg class="w-4 h-4 shrink-0 mt-px" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span>{{ windowNotice.text }}</span>
+          </div>
           <!-- Image preview strip -->
           <div v-if="replyImage" class="mb-2 flex items-center gap-2">
             <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-white/[0.08]">
@@ -185,9 +207,13 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import OrderEditor from '@/Components/OrderEditor.vue';
 import { requestJson } from '@/lib/http';
+import { useI18n } from '@/i18n/index.js';
+
+const { t } = useI18n();
 
 const props = defineProps({
   conversation: { type: Object, required: true },
+  replyWindow: { type: Object, default: null },
   messages: { type: Object, default: () => ({ data: [] }) },
   orders: { type: Array, default: () => [] },
   products: { type: Array, default: () => [] },
@@ -198,26 +224,75 @@ const props = defineProps({
 
 const messagesContainer = ref(null);
 let pollingInterval = null;
+let clockTimer = null;
+const now = ref(Date.now());
+const mediaFailed = reactive({});
+const retrying = reactive({});
+
+// Provider files that need the channel token are streamed through Nexus.
+function mediaSrc(msg) {
+  const m = msg.media;
+  if (!m) return null;
+  if (m.url) return m.url;
+  if (m.whatsapp_media_id || m.telegram_file_id) return `/inbox/media/${msg.id}`;
+  return null;
+}
+
+function retry(msg) {
+  retrying[msg.id] = true;
+  router.post(`/inbox/messages/${msg.id}/retry`, {}, {
+    preserveScroll: true,
+    onFinish: () => { delete retrying[msg.id]; },
+  });
+}
+
+function duration(ms) {
+  const mins = Math.max(1, Math.round(ms / 60000));
+  if (mins < 60) return t('chat.minutes', { n: mins });
+  const h = Math.floor(mins / 60);
+  return mins % 60 && h < 10 ? t('chat.hoursMinutes', { h, m: mins % 60 }) : t('chat.hours', { n: h });
+}
+
+const windowNotice = computed(() => {
+  const w = props.replyWindow;
+  if (!w) return null;
+  const platform = props.conversation.platform;
+  if (!w.closes_at || !w.open) {
+    return { closed: true, text: platform === 'whatsapp' ? t('chat.windowClosedWhatsapp') : t('chat.windowClosedMeta') };
+  }
+  const left = new Date(w.closes_at).getTime() - now.value;
+  if (left <= 0) {
+    return { closed: true, text: platform === 'whatsapp' ? t('chat.windowClosedWhatsapp') : t('chat.windowClosedMeta') };
+  }
+  if (left < 3 * 3600 * 1000) return { closed: false, text: t('chat.windowClosing', { time: duration(left) }) };
+  return null;
+});
 
 onMounted(() => {
   scrollToBottom();
   
-  // Auto-refresh chat every 3 seconds
+  // Refresh every 4 seconds while the tab is visible. Scroll only when a
+  // new message arrives and the agent is already near the bottom.
   pollingInterval = setInterval(() => {
-    router.reload({ 
-      only: ['messages', 'orders', 'stats'], 
-      preserveScroll: true, 
+    if (document.hidden) return;
+    const lastId = props.messages?.data?.[0]?.id;
+    const el = messagesContainer.value;
+    const nearBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 120 : true;
+    router.reload({
+      only: ['messages', 'orders', 'replyWindow', 'stats'],
+      preserveScroll: true,
       preserveState: true,
       onSuccess: () => {
-        // Give the DOM a tiny fraction of a second to render the new message before scrolling
-        nextTick(() => scrollToBottom());
-      }
+        if (props.messages?.data?.[0]?.id !== lastId && nearBottom) nextTick(() => scrollToBottom());
+      },
     });
-  }, 3000);
+  }, 4000);
+  clockTimer = setInterval(() => { now.value = Date.now(); }, 60000);
 });
 
 onUnmounted(() => {
   if (pollingInterval) clearInterval(pollingInterval);
+  if (clockTimer) clearInterval(clockTimer);
 });
 
 const replyText = ref('');
