@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\ActivityLog;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
 
@@ -20,13 +19,13 @@ class WhatsAppCatalogController extends Controller
         $products = $merchant->products()->where('is_active', true)->get();
 
         $creds = $merchant->meta_credentials ?? [];
-        $isConnected = !empty($creds['whatsapp_phone_id']) && !empty($creds['catalog_id']);
+        $isConnected = ! empty($creds['whatsapp_phone_id']) && ! empty($creds['catalog_id']);
 
         return Inertia::render('WhatsAppCatalog/Index', [
-            'products'    => $products,
+            'products' => $products,
             'isConnected' => $isConnected,
-            'catalogId'   => $creds['catalog_id'] ?? null,
-            'lastSyncAt'  => $creds['catalog_last_sync'] ?? null,
+            'catalogId' => $creds['catalog_id'] ?? null,
+            'lastSyncAt' => $creds['catalog_last_sync'] ?? null,
         ]);
     }
 
@@ -41,10 +40,10 @@ class WhatsAppCatalogController extends Controller
         $catalogId = $creds['catalog_id'] ?? null;
         $accessToken = $creds['access_token'] ?? null;
 
-        if (!$catalogId || !$accessToken) {
+        if (! $catalogId || ! $accessToken) {
             return response()->json([
                 'success' => false,
-                'error'   => 'WhatsApp catalog not configured. Please connect your WhatsApp Business account and set your Catalog ID in Settings.',
+                'error' => 'WhatsApp catalog not configured. Please connect your WhatsApp Business account and set your Catalog ID in Settings.',
             ], 422);
         }
 
@@ -55,12 +54,12 @@ class WhatsAppCatalogController extends Controller
         foreach ($products as $product) {
             try {
                 $payload = [
-                    'name'         => $product->name,
-                    'description'  => $product->description ?: $product->name,
-                    'price'        => (int) ($product->price * 100), // cents
-                    'currency'     => $merchant->default_currency ?? 'EUR',
+                    'name' => $product->name,
+                    'description' => $product->description ?: $product->name,
+                    'price' => (int) ($product->price * 100), // cents
+                    'currency' => $merchant->default_currency ?? 'EUR',
                     'availability' => $product->stock > 0 ? 'in stock' : 'out of stock',
-                    'retailer_id'  => $product->sku ?: "nexus-{$product->id}",
+                    'retailer_id' => $product->sku ?: "nexus-{$product->id}",
                 ];
 
                 if ($product->image_url) {
@@ -72,8 +71,9 @@ class WhatsAppCatalogController extends Controller
                     $response = Http::withToken($accessToken)
                         ->post("https://graph.facebook.com/v19.0/{$catalogId}/products", $payload);
 
-                    if (!$response->successful()) {
-                        $errors[] = "{$product->name}: " . ($response->json('error.message') ?? 'Unknown error');
+                    if (! $response->successful()) {
+                        $errors[] = "{$product->name}: ".($response->json('error.message') ?? 'Unknown error');
+
                         continue;
                     }
                 }
@@ -95,9 +95,9 @@ class WhatsAppCatalogController extends Controller
 
         return response()->json([
             'success' => true,
-            'synced'  => $synced,
-            'errors'  => $errors,
-            'total'   => $products->count(),
+            'synced' => $synced,
+            'errors' => $errors,
+            'total' => $products->count(),
         ]);
     }
 

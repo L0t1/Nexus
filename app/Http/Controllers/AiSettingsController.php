@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Merchant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,25 +18,25 @@ class AiSettingsController extends Controller
         $merchant = $request->user()->merchant;
 
         $settings = $merchant->settings ?? [];
-        $aiInfo   = $settings['ai_business_info'] ?? [];
+        $aiInfo = $settings['ai_business_info'] ?? [];
 
-        $limit     = \App\Models\Merchant::AI_MONTHLY_LIMITS[$merchant->subscription_tier ?? 'starter'] ?? 0;
+        $limit = Merchant::AI_MONTHLY_LIMITS[$merchant->subscription_tier ?? 'starter'] ?? 0;
         $remaining = $merchant->aiMessagesRemainingAttribute;
 
         return Inertia::render('Settings/Ai', [
-            'ai_enabled'  => $merchant->ai_enabled,
+            'ai_enabled' => $merchant->ai_enabled,
             'ai_settings' => [
-                'description'   => $aiInfo['description']   ?? '',
-                'language'      => $aiInfo['language']       ?? 'auto',
-                'greeting'      => $aiInfo['greeting']       ?? '',
-                'return_policy' => $aiInfo['return_policy']  ?? '',
-                'shipping_info' => $aiInfo['shipping_info']  ?? '',
-                'business_hours'=> $aiInfo['business_hours'] ?? '',
-                'faqs'          => $aiInfo['faqs']           ?? [],
+                'description' => $aiInfo['description'] ?? '',
+                'language' => $aiInfo['language'] ?? 'auto',
+                'greeting' => $aiInfo['greeting'] ?? '',
+                'return_policy' => $aiInfo['return_policy'] ?? '',
+                'shipping_info' => $aiInfo['shipping_info'] ?? '',
+                'business_hours' => $aiInfo['business_hours'] ?? '',
+                'faqs' => $aiInfo['faqs'] ?? [],
             ],
             'usage' => [
-                'used'      => $merchant->ai_monthly_messages_count,
-                'limit'     => $limit,          // null = unlimited
+                'used' => $merchant->ai_monthly_messages_count,
+                'limit' => $limit,          // null = unlimited
                 'remaining' => $remaining,       // null = unlimited
             ],
         ]);
@@ -49,15 +50,15 @@ class AiSettingsController extends Controller
         $merchant = $request->user()->merchant;
 
         $validated = $request->validate([
-            'description'    => 'nullable|string|max:2000',
-            'language'       => 'required|in:auto,en,sq',
-            'greeting'       => 'nullable|string|max:500',
-            'return_policy'  => 'nullable|string|max:1000',
-            'shipping_info'  => 'nullable|string|max:1000',
+            'description' => 'nullable|string|max:2000',
+            'language' => 'required|in:auto,en,sq',
+            'greeting' => 'nullable|string|max:500',
+            'return_policy' => 'nullable|string|max:1000',
+            'shipping_info' => 'nullable|string|max:1000',
             'business_hours' => 'nullable|string|max:500',
-            'faqs'           => 'nullable|array|max:20',
-            'faqs.*.q'       => 'required|string|max:300',
-            'faqs.*.a'       => 'required|string|max:500',
+            'faqs' => 'nullable|array|max:20',
+            'faqs.*.q' => 'required|string|max:300',
+            'faqs.*.a' => 'required|string|max:500',
         ]);
 
         $current = $merchant->settings ?? [];
@@ -75,7 +76,7 @@ class AiSettingsController extends Controller
     {
         $merchant = $request->user()->merchant;
 
-        $merchant->update(['ai_enabled' => !$merchant->ai_enabled]);
+        $merchant->update(['ai_enabled' => ! $merchant->ai_enabled]);
 
         $status = $merchant->ai_enabled ? 'enabled' : 'disabled';
 

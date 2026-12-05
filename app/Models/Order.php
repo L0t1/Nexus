@@ -4,9 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class Order extends Model
@@ -70,7 +70,7 @@ class Order extends Model
         static::creating(function (Order $order) {
             if (empty($order->order_number)) {
                 // Example: NX-20260505-ABC12D
-                $order->order_number = 'NX-' . date('Ymd') . '-' . strtoupper(Str::random(6));
+                $order->order_number = 'NX-'.date('Ymd').'-'.strtoupper(Str::random(6));
             }
         });
     }
@@ -142,8 +142,8 @@ class Order extends Model
     public function scopeCodPending($query)
     {
         return $query->where('payment_method', 'cod')
-                     ->where('payment_status', 'pending')
-                     ->where('fulfillment_status', 'delivered');
+            ->where('payment_status', 'pending')
+            ->where('fulfillment_status', 'delivered');
     }
 
     // ─── Helpers ──────────────────────────────────

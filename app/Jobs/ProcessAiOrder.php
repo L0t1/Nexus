@@ -3,8 +3,10 @@
 namespace App\Jobs;
 
 use App\Models\Conversation;
+use App\Models\Merchant;
 use App\Models\Message;
 use App\Models\Order;
+use App\Models\Product;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -17,6 +19,7 @@ class ProcessAiOrder implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
+
     public int $backoff = 5;
 
     public function __construct(
@@ -28,20 +31,23 @@ class ProcessAiOrder implements ShouldQueue
     {
         $extraction = $this->message->ai_extraction;
 
-        if (!$extraction || !($extraction['has_order_intent'] ?? false)) {
+        if (! $extraction || ! ($extraction['has_order_intent'] ?? false)) {
             return;
         }
 
-        if (!$this->hasMinimumOrderData($extraction)) {
+        if (! $this->hasMinimumOrderData($extraction)) {
             Log::info('AI order: insufficient data to auto-create', [
                 'message_id' => $this->message->id,
-                'fields'     => array_keys(array_filter($extraction)),
+                'fields' => array_keys(array_filter($extraction)),
             ]);
+
             return;
         }
 
         $merchant = $this->conversation->merchant;
-        if (!$merchant) return;
+        if (! $merchant) {
+            return;
+        }
 
         // Deduplicate: skip if an AI draft order was already made for this conversation in the last 30 min
         $alreadyCreated = Order::where('conversation_id', $this->conversation->id)
@@ -51,17 +57,19 @@ class ProcessAiOrder implements ShouldQueue
 
         if ($alreadyCreated) {
             Log::info('AI order: duplicate skipped', ['conversation_id' => $this->conversation->id]);
+
             return;
         }
 
         // Match the product intent to a real product
         $matchedProduct = $this->matchProduct($merchant, $extraction['product_intent'] ?? null);
 
-        if (!$matchedProduct) {
+        if (! $matchedProduct) {
             Log::info('AI order: no product match found', [
-                'intent'      => $extraction['product_intent'] ?? null,
+                'intent' => $extraction['product_intent'] ?? null,
                 'merchant_id' => $merchant->id,
             ]);
+
             return;
         }
 
@@ -69,54 +77,55 @@ class ProcessAiOrder implements ShouldQueue
             Log::info('AI order: matched product is out of stock', [
                 'product' => $matchedProduct->name,
             ]);
+
             return;
         }
 
-        $qty          = max(1, (int) ($extraction['quantity'] ?? 1));
-        $price        = (float) $matchedProduct->price;
+        $qty = max(1, (int) ($extraction['quantity'] ?? 1));
+        $price = (float) $matchedProduct->price;
         $shippingCost = 3.00;
-        $subtotal     = round($qty * $price, 2);
-        $total        = round($subtotal + $shippingCost, 2);
+        $subtotal = round($qty * $price, 2);
+        $total = round($subtotal + $shippingCost, 2);
 
         $order = Order::create([
-            'merchant_id'           => $merchant->id,
-            'contact_id'            => $this->conversation->contact_id,
-            'conversation_id'       => $this->conversation->id,
-            'customer_name'         => $extraction['customer_name']
+            'merchant_id' => $merchant->id,
+            'contact_id' => $this->conversation->contact_id,
+            'conversation_id' => $this->conversation->id,
+            'customer_name' => $extraction['customer_name']
                                         ?? $this->conversation->contact?->name
                                         ?? 'Unknown',
-            'customer_phone'        => $extraction['phone_number']
+            'customer_phone' => $extraction['phone_number']
                                         ?? $this->conversation->contact?->phone,
-            'shipping_city'         => $extraction['city'] ?? '',
+            'shipping_city' => $extraction['city'] ?? '',
             'shipping_neighborhood' => $extraction['neighborhood'] ?? null,
-            'shipping_street'       => $extraction['street_address'] ?? '',
-            'payment_method'        => 'cod',
-            'payment_status'        => 'pending',
-            'fulfillment_status'    => 'draft',
-            'items'                 => [[
-                'name'  => $matchedProduct->name,
-                'sku'   => $matchedProduct->sku,
-                'qty'   => $qty,
+            'shipping_street' => $extraction['street_address'] ?? '',
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+            'fulfillment_status' => 'draft',
+            'items' => [[
+                'name' => $matchedProduct->name,
+                'sku' => $matchedProduct->sku,
+                'qty' => $qty,
                 'price' => $price,
             ]],
-            'subtotal'              => $subtotal,
-            'shipping_cost'         => $shippingCost,
-            'total'                 => $total,
-            'is_ai_generated'       => true,
-            'ai_confidence'         => [
+            'subtotal' => $subtotal,
+            'shipping_cost' => $shippingCost,
+            'total' => $total,
+            'is_ai_generated' => true,
+            'ai_confidence' => [
                 'matched_product' => $matchedProduct->name,
-                'product_intent'  => $extraction['product_intent'] ?? null,
+                'product_intent' => $extraction['product_intent'] ?? null,
             ],
-            'internal_notes'        => 'Auto-created by AI assistant. Review and confirm before dispatching.',
+            'internal_notes' => 'Auto-created by AI assistant. Review and confirm before dispatching.',
         ]);
 
         Log::info('AI order auto-created as draft', [
-            'order_id'        => $order->id,
-            'order_number'    => $order->order_number,
-            'merchant_id'     => $merchant->id,
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'merchant_id' => $merchant->id,
             'conversation_id' => $this->conversation->id,
-            'product'         => $matchedProduct->name,
-            'total'           => $total,
+            'product' => $matchedProduct->name,
+            'total' => $total,
         ]);
     }
 
@@ -127,11 +136,11 @@ class ProcessAiOrder implements ShouldQueue
      */
     private function hasMinimumOrderData(array $extraction): bool
     {
-        return !empty($extraction['customer_name'])
-            && !empty($extraction['phone_number'])
-            && !empty($extraction['city'])
-            && !empty($extraction['street_address'])
-            && !empty($extraction['product_intent'])
+        return ! empty($extraction['customer_name'])
+            && ! empty($extraction['phone_number'])
+            && ! empty($extraction['city'])
+            && ! empty($extraction['street_address'])
+            && ! empty($extraction['product_intent'])
             && ($extraction['product_intent'] !== 'Unknown Product');
     }
 
@@ -139,26 +148,32 @@ class ProcessAiOrder implements ShouldQueue
      * Fuzzy-match the customer's stated product intent to an active product
      * in the merchant's catalogue.
      */
-    private function matchProduct(\App\Models\Merchant $merchant, ?string $intent): ?\App\Models\Product
+    private function matchProduct(Merchant $merchant, ?string $intent): ?Product
     {
-        if (!$intent) return null;
+        if (! $intent) {
+            return null;
+        }
 
         $products = $merchant->products()
             ->where('is_active', true)
             ->where('stock', '>', 0)
             ->get();
 
-        if ($products->isEmpty()) return null;
+        if ($products->isEmpty()) {
+            return null;
+        }
 
         $intentLower = strtolower(trim($intent));
-        $bestMatch   = null;
-        $bestScore   = 0.0;
+        $bestMatch = null;
+        $bestScore = 0.0;
 
         foreach ($products as $product) {
             $nameLower = strtolower($product->name);
 
             // Exact match — return immediately
-            if ($nameLower === $intentLower) return $product;
+            if ($nameLower === $intentLower) {
+                return $product;
+            }
 
             // Substring containment
             if (str_contains($nameLower, $intentLower) || str_contains($intentLower, $nameLower)) {

@@ -1,28 +1,30 @@
 <?php
 
-use App\Http\Controllers\Auth\AuthController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\InboxController;
-use App\Http\Controllers\OAuthController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\ContactController;
-use App\Http\Controllers\AnalyticsController;
-use App\Http\Controllers\SettingsController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\AiSettingsController;
-use App\Http\Controllers\ExportController;
-use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\BroadcastController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CouponController;
 use App\Http\Controllers\CsatController;
-use App\Http\Controllers\ReturnController;
-use App\Http\Controllers\TeamActivityController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ForecastController;
-use App\Http\Controllers\TagController;
+use App\Http\Controllers\InboxController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\OAuthController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReplyTemplateController;
+use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\ScheduledMessageController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StorefrontController;
+use App\Http\Controllers\TagController;
+use App\Http\Controllers\TeamActivityController;
 use App\Http\Controllers\WhatsAppCatalogController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,12 +43,12 @@ Route::middleware('guest')->group(function () {
 
 // Email verification routes (auth required, but not yet verified)
 Route::middleware('auth')->group(function () {
-    Route::get('/email/verify', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'notice'])
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
         ->name('verification.notice');
-    Route::get('/email/verify/{id}/{hash}', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'verify'])
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
-    Route::post('/email/verification-notification', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'resend'])
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -56,6 +58,7 @@ Route::get('/', function () {
     if (auth()->check()) {
         return redirect()->route('dashboard');
     }
+
     return view('landing.index');
 })->name('home');
 
@@ -90,7 +93,7 @@ Route::middleware(['auth'])->group(function () { // 'verified' removed temporari
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Onboarding completion
-    Route::post('/onboarding/complete', function (\Illuminate\Http\Request $request) {
+    Route::post('/onboarding/complete', function (Request $request) {
         $merchant = $request->user()->merchant;
 
         $validated = $request->validate([
@@ -254,7 +257,7 @@ Route::middleware(['auth'])->group(function () { // 'verified' removed temporari
         Route::put('/settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile');
         Route::put('/settings/account', [SettingsController::class, 'updateAccount'])->name('settings.account');
         Route::put('/settings/channels', [SettingsController::class, 'updateChannels'])->name('settings.channels');
-        
+
         Route::middleware('feature:priority_inbox')->group(function () {
             Route::post('/settings/agents', [SettingsController::class, 'storeAgent'])->name('settings.agents.store');
             Route::delete('/settings/agents/{agent}', [SettingsController::class, 'destroyAgent'])->name('settings.agents.destroy');

@@ -29,7 +29,7 @@ class SimulateWebhook extends Command
             $payload = [
                 'messages' => [[
                     'from' => $from,
-                    'id' => 'wamid_sim_' . uniqid(),
+                    'id' => 'wamid_sim_'.uniqid(),
                     'timestamp' => time(),
                     'type' => 'text',
                     'text' => ['body' => $message],
@@ -52,7 +52,7 @@ class SimulateWebhook extends Command
                         'recipient' => ['id' => 'sim_page_id'],
                         'timestamp' => time(),
                         'message' => [
-                            'mid' => 'mid_sim_' . uniqid(),
+                            'mid' => 'mid_sim_'.uniqid(),
                             'text' => $message,
                         ],
                     ]],

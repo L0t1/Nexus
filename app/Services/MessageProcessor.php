@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Jobs\ProcessAiExtraction;
+use App\Jobs\ProcessAiReply;
+use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Merchant;
 use App\Models\Message;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class MessageProcessor
@@ -33,20 +37,20 @@ class MessageProcessor
                     );
                 } elseif (isset($event['delivery'])) {
                     $mids = $event['delivery']['mids'] ?? [];
-                    if (!empty($mids)) {
-                        \App\Models\Message::whereIn('external_message_id', $mids)->update(['status' => 'delivered']);
+                    if (! empty($mids)) {
+                        Message::whereIn('external_message_id', $mids)->update(['status' => 'delivered']);
                     }
                 } elseif (isset($event['read'])) {
                     $watermark = $event['read']['watermark'] ?? 0;
                     $mid = $event['read']['mid'] ?? null;
                     $senderId = $event['sender']['id'] ?? null;
-                    
+
                     if ($mid) {
-                        \App\Models\Message::where('external_message_id', $mid)
+                        Message::where('external_message_id', $mid)
                             ->update(['status' => 'read']);
                     }
                     if ($watermark && $senderId) {
-                        $contact = \App\Models\Contact::where('external_id', $senderId)->first();
+                        $contact = Contact::where('external_id', $senderId)->first();
                         if ($contact) {
                             $contact->messages()->where('direction', 'outbound')
                                 ->where('status', '!=', 'read')
@@ -88,7 +92,7 @@ class MessageProcessor
             $wamId = $status['id'] ?? null;
             $statusValue = $status['status'] ?? null;
             if ($wamId && $statusValue && in_array($statusValue, $allowedStatuses, true)) {
-                \App\Models\Message::where('external_message_id', $wamId)->update(['status' => $statusValue]);
+                Message::where('external_message_id', $wamId)->update(['status' => $statusValue]);
             }
         }
     }
@@ -106,18 +110,21 @@ class MessageProcessor
         int $timestamp,
         ?string $contactName = null,
     ): void {
-        if (!$senderId || !$recipientId) return;
+        if (! $senderId || ! $recipientId) {
+            return;
+        }
 
         // Find the specific channel connected to this recipient (Page ID / Phone ID)
         $channel = $this->findChannel($platform, $recipientId);
-        if (!$channel || !$channel->merchant) {
+        if (! $channel || ! $channel->merchant) {
             Log::warning("No active channel found for {$platform} recipient: {$recipientId}");
+
             return;
         }
 
         $merchant = $channel->merchant;
 
-        if (!$contactName) {
+        if (! $contactName) {
             $contactName = $this->fetchProfileName($senderId, $platform, $channel);
         }
 
@@ -126,12 +133,12 @@ class MessageProcessor
             ['merchant_id' => $merchant->id, 'external_id' => $senderId, 'platform' => $platform],
             ['name' => $contactName ?: 'Unknown User', 'last_contacted_at' => now()]
         );
-        
+
         // Update name if we successfully fetched it this time
-        if ($contactName && ($contact->name === 'Unknown User' || !$contact->name)) {
+        if ($contactName && ($contact->name === 'Unknown User' || ! $contact->name)) {
             $contact->update(['name' => $contactName]);
         }
-        
+
         $contact->update(['last_contacted_at' => now()]);
 
         // Find or create conversation thread
@@ -153,7 +160,7 @@ class MessageProcessor
         // Detect message type
         $type = 'text';
         $media = null;
-        if (!empty($attachments)) {
+        if (! empty($attachments)) {
             $att = $attachments[0];
             $type = $att['type'] ?? 'document';
             $media = ['url' => $att['payload']['url'] ?? null, 'mime_type' => $att['type'] ?? null];
@@ -176,18 +183,19 @@ class MessageProcessor
 
         // Run AI extraction on text messages
         if ($text && strlen($text) > 10) {
-            \App\Jobs\ProcessAiExtraction::dispatch($message);
+            ProcessAiExtraction::dispatch($message);
         }
 
         // Fire AI auto-reply if the merchant has it enabled
         if ($text && $merchant->canSendAiReply()) {
-            \App\Jobs\ProcessAiReply::dispatch($message, $conversation);
+            ProcessAiReply::dispatch($message, $conversation);
         }
     }
 
     private function detectPlatform(array $payload): string
     {
         $object = $payload['object'] ?? '';
+
         return match ($object) {
             'instagram' => 'instagram',
             'page' => 'facebook',
@@ -196,33 +204,38 @@ class MessageProcessor
         };
     }
 
-    private function findChannel(string $platform, string $recipientId): ?\App\Models\Channel
+    private function findChannel(string $platform, string $recipientId): ?Channel
     {
-        return \App\Models\Channel::where('platform', $platform)
+        return Channel::where('platform', $platform)
             ->where('external_id', $recipientId)
             ->where('is_active', true)
             ->with('merchant')
             ->first();
     }
 
-    private function fetchProfileName(string $senderId, string $platform, \App\Models\Channel $channel): ?string
+    private function fetchProfileName(string $senderId, string $platform, Channel $channel): ?string
     {
-        if (!in_array($platform, ['facebook', 'instagram'])) return null;
+        if (! in_array($platform, ['facebook', 'instagram'])) {
+            return null;
+        }
 
         $token = $channel->credentials['page_token'] ?? $channel->credentials['instagram_token'] ?? null;
-        if (!$token) return null;
+        if (! $token) {
+            return null;
+        }
 
         try {
             $fields = $platform === 'instagram' ? 'name,profile_pic' : 'first_name,last_name,profile_pic';
-            $response = \Illuminate\Support\Facades\Http::timeout(5)
+            $response = Http::timeout(5)
                 ->get("https://graph.facebook.com/v19.0/{$senderId}", [
                     'fields' => $fields,
-                    'access_token' => $token
+                    'access_token' => $token,
                 ]);
 
             if ($response->successful()) {
                 $data = $response->json();
-                $name = $data['name'] ?? trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? ''));
+                $name = $data['name'] ?? trim(($data['first_name'] ?? '').' '.($data['last_name'] ?? ''));
+
                 return $name ?: null;
             }
         } catch (\Exception $e) {

@@ -24,3 +24,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+/composer.phar
+/scratch
+/storage/test_merchant.php

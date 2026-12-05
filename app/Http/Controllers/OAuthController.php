@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -23,10 +24,10 @@ class OAuthController extends Controller
         $request->session()->put('meta_oauth_state', $state);
 
         $params = http_build_query([
-            'client_id'     => config('services.meta.app_id'),
-            'redirect_uri'  => route('oauth.meta.callback'),
-            'scope'         => 'pages_messaging,pages_manage_metadata,pages_read_engagement,instagram_basic,instagram_manage_messages',
-            'state'         => $state,
+            'client_id' => config('services.meta.app_id'),
+            'redirect_uri' => route('oauth.meta.callback'),
+            'scope' => 'pages_messaging,pages_manage_metadata,pages_read_engagement,instagram_basic,instagram_manage_messages',
+            'state' => $state,
             'response_type' => 'code',
         ]);
 
@@ -39,7 +40,7 @@ class OAuthController extends Controller
     {
         // Validate CSRF state
         $storedState = $request->session()->pull('meta_oauth_state', '');
-        if (!$storedState || !hash_equals($storedState, (string) $request->input('state', ''))) {
+        if (! $storedState || ! hash_equals($storedState, (string) $request->input('state', ''))) {
             return redirect()->route('settings.index')->with('error', 'Security check failed. Please try again.');
         }
 
@@ -49,14 +50,15 @@ class OAuthController extends Controller
 
         // Exchange authorization code for user access token
         $tokenResponse = Http::get("{$this->graphUrl}/oauth/access_token", [
-            'client_id'     => config('services.meta.app_id'),
+            'client_id' => config('services.meta.app_id'),
             'client_secret' => config('services.meta.app_secret'),
-            'redirect_uri'  => route('oauth.meta.callback'),
-            'code'          => $request->input('code'),
+            'redirect_uri' => route('oauth.meta.callback'),
+            'code' => $request->input('code'),
         ]);
 
-        if (!$tokenResponse->successful()) {
+        if (! $tokenResponse->successful()) {
             Log::error('Meta OAuth token exchange failed', ['response' => $tokenResponse->body()]);
+
             return redirect()->route('settings.index')->with('error', 'Failed to connect with Facebook. Please try again.');
         }
 
@@ -68,8 +70,9 @@ class OAuthController extends Controller
                 'fields' => 'id,name,access_token,instagram_business_account',
             ]);
 
-        if (!$pagesResponse->successful()) {
+        if (! $pagesResponse->successful()) {
             Log::error('Meta pages fetch failed', ['response' => $pagesResponse->body()]);
+
             return redirect()->route('settings.index')->with('error', 'Failed to fetch your Facebook Pages.');
         }
 
@@ -81,11 +84,13 @@ class OAuthController extends Controller
 
         if (count($pages) === 1) {
             $this->savePageCredentials($request->user(), $pages[0]);
+
             return redirect()->route('settings.index')->with('success', 'Facebook connected successfully!');
         }
 
         // Multiple pages — let merchant choose which one to connect
         $request->session()->put('meta_oauth_pages', $pages);
+
         return Inertia::render('Settings/SelectPage', ['pages' => $pages]);
     }
 
@@ -95,13 +100,14 @@ class OAuthController extends Controller
     {
         $validated = $request->validate(['page_id' => 'required|string']);
         $pages = $request->session()->pull('meta_oauth_pages', []);
-        $page  = collect($pages)->firstWhere('id', $validated['page_id']);
+        $page = collect($pages)->firstWhere('id', $validated['page_id']);
 
-        if (!$page) {
+        if (! $page) {
             return redirect()->route('settings.index')->with('error', 'Invalid page selection.');
         }
 
         $this->savePageCredentials($request->user(), $page);
+
         return redirect()->route('settings.index')->with('success', 'Facebook connected successfully!');
     }
 
@@ -111,29 +117,30 @@ class OAuthController extends Controller
     {
         $request->validate(['channel_id' => 'required|exists:channels,id']);
         $channel = $request->user()->merchant->channels()->findOrFail($request->channel_id);
-        
+
         $channel->delete();
+
         return back()->with('success', 'Channel disconnected.');
     }
 
     // ─── WhatsApp Embedded Signup ─────────────────────────────────────────────
 
-    public function whatsappEmbeddedSignup(Request $request): \Illuminate\Http\JsonResponse
+    public function whatsappEmbeddedSignup(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'code'            => 'nullable|string',
+            'code' => 'nullable|string',
             'phone_number_id' => 'nullable|string',
-            'waba_id'         => 'nullable|string',
+            'waba_id' => 'nullable|string',
         ]);
 
         $phoneNumberId = $validated['phone_number_id'] ?? null;
-        $userToken     = null;
+        $userToken = null;
 
-        if (!$phoneNumberId && !empty($validated['code'])) {
+        if (! $phoneNumberId && ! empty($validated['code'])) {
             $tokenResponse = Http::get("{$this->graphUrl}/oauth/access_token", [
-                'client_id'     => config('services.meta.app_id'),
+                'client_id' => config('services.meta.app_id'),
                 'client_secret' => config('services.meta.app_secret'),
-                'code'          => $validated['code'],
+                'code' => $validated['code'],
             ]);
 
             if ($tokenResponse->successful()) {
@@ -145,7 +152,7 @@ class OAuthController extends Controller
                 if ($phonesResponse->successful()) {
                     foreach ($phonesResponse->json('data', []) as $waba) {
                         $phones = $waba['phone_numbers']['data'] ?? [];
-                        if (!empty($phones)) {
+                        if (! empty($phones)) {
                             $phoneNumberId = $phones[0]['id'];
                             $phoneName = $phones[0]['verified_name'] ?? $phones[0]['display_phone_number'];
                             break;
@@ -155,12 +162,12 @@ class OAuthController extends Controller
             }
         }
 
-        if (!$phoneNumberId) {
+        if (! $phoneNumberId) {
             return response()->json(['error' => 'No WhatsApp phone number found.'], 422);
         }
 
         $merchant = $request->user()->merchant;
-        
+
         $merchant->channels()->updateOrCreate(
             ['platform' => 'whatsapp', 'external_id' => $phoneNumberId],
             [
@@ -168,7 +175,7 @@ class OAuthController extends Controller
                 'credentials' => [
                     'whatsapp_token' => $userToken ?? config('services.whatsapp.token'),
                 ],
-                'is_active' => true
+                'is_active' => true,
             ]
         );
 
@@ -179,14 +186,15 @@ class OAuthController extends Controller
     {
         $request->validate(['channel_id' => 'required|exists:channels,id']);
         $channel = $request->user()->merchant->channels()->findOrFail($request->channel_id);
-        
+
         $channel->delete();
+
         return back()->with('success', 'WhatsApp disconnected.');
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
-    private function savePageCredentials(\App\Models\User $user, array $page): void
+    private function savePageCredentials(User $user, array $page): void
     {
         $merchant = $user->merchant;
 
@@ -196,18 +204,18 @@ class OAuthController extends Controller
             [
                 'label' => $page['name'],
                 'credentials' => ['page_token' => $page['access_token']],
-                'is_active' => true
+                'is_active' => true,
             ]
         );
 
         // If this page has a linked Instagram Business account, save it as a separate channel
-        if (!empty($page['instagram_business_account']['id'])) {
+        if (! empty($page['instagram_business_account']['id'])) {
             $merchant->channels()->updateOrCreate(
                 ['platform' => 'instagram', 'external_id' => $page['instagram_business_account']['id']],
                 [
-                    'label' => $page['name'] . ' (Instagram)',
+                    'label' => $page['name'].' (Instagram)',
                     'credentials' => ['instagram_token' => $page['access_token']],
-                    'is_active' => true
+                    'is_active' => true,
                 ]
             );
         }

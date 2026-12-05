@@ -2,9 +2,9 @@
 
 namespace App\Jobs;
 
-use App\Models\Message;
 use App\Models\Conversation;
 use App\Models\Merchant;
+use App\Models\Message;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -18,6 +18,7 @@ class SendOutboundMessage implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 30;
 
     public function __construct(
@@ -31,9 +32,10 @@ class SendOutboundMessage implements ShouldQueue
         $contact = $this->conversation->contact;
         $platform = $this->conversation->platform;
 
-        if (!$contact?->external_id) {
+        if (! $contact?->external_id) {
             Log::warning('Cannot send outbound: no external_id', ['message_id' => $this->message->id]);
             $this->message->update(['status' => 'failed']);
+
             return;
         }
 
@@ -59,13 +61,13 @@ class SendOutboundMessage implements ShouldQueue
     private function sendViaMetaMessenger(Merchant $merchant, string $recipientId): void
     {
         $channel = $this->conversation->channel;
-        
+
         $token = $channel?->credentials['page_token']
             ?? $channel?->credentials['instagram_token']
             ?? $merchant->meta_credentials['page_token']
             ?? config('services.meta.page_token');
 
-        if (!$token) {
+        if (! $token) {
             throw new \RuntimeException('No Meta page token configured for channel');
         }
 
@@ -75,7 +77,7 @@ class SendOutboundMessage implements ShouldQueue
                 'message' => ['text' => $this->message->body],
             ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             throw new \RuntimeException("Meta API error: {$response->body()}");
         }
 
@@ -93,12 +95,12 @@ class SendOutboundMessage implements ShouldQueue
         $token = $channel?->credentials['whatsapp_token']
             ?? $merchant->meta_credentials['whatsapp_token']
             ?? config('services.whatsapp.token');
-            
+
         $phoneId = $channel?->external_id
             ?? $merchant->meta_credentials['whatsapp_phone_id']
             ?? config('services.whatsapp.phone_id');
 
-        if (!$token || !$phoneId) {
+        if (! $token || ! $phoneId) {
             throw new \RuntimeException('No WhatsApp credentials configured for channel');
         }
 
@@ -110,7 +112,7 @@ class SendOutboundMessage implements ShouldQueue
                 'text' => ['body' => $this->message->body],
             ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             throw new \RuntimeException("WhatsApp API error: {$response->body()}");
         }
 

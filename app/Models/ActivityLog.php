@@ -14,8 +14,15 @@ class ActivityLog extends Model
 
     protected $casts = ['metadata' => 'array'];
 
-    public function merchant(): BelongsTo { return $this->belongsTo(Merchant::class); }
-    public function user(): BelongsTo { return $this->belongsTo(User::class); }
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     /**
      * Quick logging helper.
@@ -26,14 +33,14 @@ class ActivityLog extends Model
         array $metadata = [], ?int $userId = null
     ): self {
         return static::create([
-            'merchant_id'  => $merchantId,
-            'user_id'      => $userId ?? auth()->id(),
-            'action'       => $action,
+            'merchant_id' => $merchantId,
+            'user_id' => $userId ?? auth()->id(),
+            'action' => $action,
             'subject_type' => $subjectType,
-            'subject_id'   => $subjectId,
-            'description'  => $description,
-            'metadata'     => $metadata ?: null,
-            'ip_address'   => request()->ip(),
+            'subject_id' => $subjectId,
+            'description' => $description,
+            'metadata' => $metadata ?: null,
+            'ip_address' => request()->ip(),
         ]);
     }
 }

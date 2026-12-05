@@ -18,6 +18,7 @@ class ProcessAiReply implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
+
     public int $backoff = 15;
 
     public function __construct(
@@ -29,35 +30,36 @@ class ProcessAiReply implements ShouldQueue
     {
         $merchant = $this->conversation->merchant;
 
-        if (!$merchant || !$merchant->canSendAiReply()) {
+        if (! $merchant || ! $merchant->canSendAiReply()) {
             return;
         }
 
         // Per-conversation rate limit: max 3 AI replies per 60 seconds.
         // Protects against spam floods burning the merchant's monthly quota.
         $throttleKey = "ai_reply:conv:{$this->conversation->id}";
-        if (!RateLimiter::attempt($throttleKey, 3, fn () => true, 60)) {
+        if (! RateLimiter::attempt($throttleKey, 3, fn () => true, 60)) {
             Log::info('AI reply throttled (per-conversation limit)', [
                 'conversation_id' => $this->conversation->id,
             ]);
+
             return;
         }
 
         $replyText = $aiChat->generateReply($this->inboundMessage, $this->conversation);
 
-        if (!$replyText) {
+        if (! $replyText) {
             return;
         }
 
         // Store the outbound message
         $outbound = Message::create([
-            'conversation_id'    => $this->conversation->id,
-            'contact_id'         => $this->conversation->contact_id,
-            'direction'          => 'outbound',
-            'type'               => 'text',
-            'body'               => $replyText,
-            'status'             => 'sent',
-            'is_ai_generated'    => true,
+            'conversation_id' => $this->conversation->id,
+            'contact_id' => $this->conversation->contact_id,
+            'direction' => 'outbound',
+            'type' => 'text',
+            'body' => $replyText,
+            'status' => 'sent',
+            'is_ai_generated' => true,
         ]);
 
         // Update conversation last-message metadata
@@ -70,9 +72,9 @@ class ProcessAiReply implements ShouldQueue
         $merchant->incrementAiMessageCount();
 
         Log::info('AI auto-reply dispatched', [
-            'merchant_id'     => $merchant->id,
+            'merchant_id' => $merchant->id,
             'conversation_id' => $this->conversation->id,
-            'message_id'      => $outbound->id,
+            'message_id' => $outbound->id,
         ]);
     }
 }

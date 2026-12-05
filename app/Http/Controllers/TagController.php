@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Tag;
 use App\Models\AutoTagRule;
 use App\Models\Contact;
+use App\Models\Tag;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,7 +29,7 @@ class TagController extends Controller
             ->get();
 
         return Inertia::render('Tags/Index', [
-            'tags'      => $tags,
+            'tags' => $tags,
             'autoRules' => $autoRules,
         ]);
     }
@@ -42,7 +42,7 @@ class TagController extends Controller
         $merchant = $request->user()->merchant;
 
         $validated = $request->validate([
-            'name'  => 'required|string|max:50',
+            'name' => 'required|string|max:50',
             'color' => 'required|string|max:7|regex:/^#[0-9A-Fa-f]{6}$/',
         ]);
 
@@ -59,7 +59,7 @@ class TagController extends Controller
         abort_unless($tag->merchant_id === $request->user()->merchant?->id, 403);
 
         $validated = $request->validate([
-            'name'  => 'required|string|max:50',
+            'name' => 'required|string|max:50',
             'color' => 'required|string|max:7|regex:/^#[0-9A-Fa-f]{6}$/',
         ]);
 
@@ -108,10 +108,10 @@ class TagController extends Controller
         $merchant = $request->user()->merchant;
 
         $validated = $request->validate([
-            'tag_id'   => 'required|exists:tags,id',
-            'field'    => 'required|in:total_spent,total_orders,city,platform',
+            'tag_id' => 'required|exists:tags,id',
+            'field' => 'required|in:total_spent,total_orders,city,platform',
             'operator' => 'required|in:>,>=,<,<=,=,!=',
-            'value'    => 'required|string|max:255',
+            'value' => 'required|string|max:255',
         ]);
 
         // Verify tag belongs to this merchant
@@ -157,7 +157,7 @@ class TagController extends Controller
             foreach ($contacts as $contact) {
                 foreach ($rules as $rule) {
                     if ($rule->matches($contact)) {
-                        if (!$contact->tags()->where('tag_id', $rule->tag_id)->exists()) {
+                        if (! $contact->tags()->where('tag_id', $rule->tag_id)->exists()) {
                             $contact->tags()->attach($rule->tag_id);
                             $tagged++;
                         }

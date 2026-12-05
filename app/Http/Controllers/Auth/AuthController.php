@@ -5,14 +5,14 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Merchant;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -30,6 +30,7 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
+
             return redirect()->intended(route('dashboard'));
         }
 
@@ -63,7 +64,7 @@ class AuthController extends Controller
         Merchant::create([
             'user_id' => $user->id,
             'business_name' => $validated['business_name'],
-            'business_slug' => Str::slug($validated['business_name']) . '-' . Str::random(4),
+            'business_slug' => Str::slug($validated['business_name']).'-'.Str::random(4),
             'subscription_tier' => 'pro',
             'subscription_expires_at' => now()->addDays(30),
         ]);

@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\OrderReturn;
+use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderEvent;
-use App\Models\ActivityLog;
+use App\Models\OrderReturn;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,9 +30,9 @@ class ReturnController extends Controller
             ->toArray();
 
         return Inertia::render('Returns/Index', [
-            'returns'      => $returns,
+            'returns' => $returns,
             'statusCounts' => $statusCounts,
-            'filters'      => $request->only('status'),
+            'filters' => $request->only('status'),
         ]);
     }
 
@@ -47,24 +47,24 @@ class ReturnController extends Controller
         }
 
         $validated = $request->validate([
-            'reason'      => 'required|in:defective,wrong_item,not_as_described,changed_mind,late_delivery,other',
+            'reason' => 'required|in:defective,wrong_item,not_as_described,changed_mind,late_delivery,other',
             'description' => 'nullable|string|max:2000',
-            'items'       => 'nullable|array',
+            'items' => 'nullable|array',
         ]);
 
         $return = OrderReturn::create([
             'merchant_id' => $merchant->id,
-            'order_id'    => $order->id,
-            'contact_id'  => $order->contact_id,
-            'handled_by'  => $request->user()->id,
-            'reason'      => $validated['reason'],
+            'order_id' => $order->id,
+            'contact_id' => $order->contact_id,
+            'handled_by' => $request->user()->id,
+            'reason' => $validated['reason'],
             'description' => $validated['description'] ?? null,
-            'items'       => $validated['items'] ?? $order->items,
+            'items' => $validated['items'] ?? $order->items,
         ]);
 
         OrderEvent::log($order, 'return_requested', "Return {$return->return_number} requested: {$validated['reason']}.", ['return_id' => $return->id]);
         ActivityLog::record($merchant->id, 'return.created', "Return {$return->return_number} created for order {$order->order_number}.", 'OrderReturn', $return->id, [
-            'order' => $order->order_number
+            'order' => $order->order_number,
         ]);
 
         return back()->with('success', "Return {$return->return_number} created.");
@@ -75,19 +75,29 @@ class ReturnController extends Controller
         abort_unless($return->merchant_id === $request->user()->merchant?->id, 403);
 
         $validated = $request->validate([
-            'status'        => 'required|in:approved,rejected,received,refunded,exchanged',
+            'status' => 'required|in:approved,rejected,received,refunded,exchanged',
             'refund_method' => 'nullable|in:original,store_credit,bank_transfer,cash',
             'refund_amount' => 'nullable|numeric|min:0.01',
-            'admin_notes'   => 'nullable|string|max:2000',
+            'admin_notes' => 'nullable|string|max:2000',
         ]);
 
         $updates = ['status' => $validated['status']];
-        if (isset($validated['admin_notes'])) $updates['admin_notes'] = $validated['admin_notes'];
-        if (isset($validated['refund_method'])) $updates['refund_method'] = $validated['refund_method'];
-        if (isset($validated['refund_amount'])) $updates['refund_amount'] = $validated['refund_amount'];
+        if (isset($validated['admin_notes'])) {
+            $updates['admin_notes'] = $validated['admin_notes'];
+        }
+        if (isset($validated['refund_method'])) {
+            $updates['refund_method'] = $validated['refund_method'];
+        }
+        if (isset($validated['refund_amount'])) {
+            $updates['refund_amount'] = $validated['refund_amount'];
+        }
 
-        if ($validated['status'] === 'approved') $updates['approved_at'] = now();
-        if ($validated['status'] === 'received') $updates['received_at'] = now();
+        if ($validated['status'] === 'approved') {
+            $updates['approved_at'] = now();
+        }
+        if ($validated['status'] === 'received') {
+            $updates['received_at'] = now();
+        }
         if ($validated['status'] === 'refunded') {
             $updates['refunded_at'] = now();
             // Update order payment status
@@ -99,8 +109,9 @@ class ReturnController extends Controller
 
         ActivityLog::record($return->merchant_id, 'return.status_changed', "Return {$return->return_number} status changed to {$validated['status']}.", 'OrderReturn', $return->id, [
             'order' => $return->order->order_number,
-            'status' => $validated['status']
+            'status' => $validated['status'],
         ]);
+
         return back()->with('success', "Return status updated to {$validated['status']}.");
     }
 }

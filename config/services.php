@@ -42,11 +42,11 @@ return [
     */
 
     'meta' => [
-        'app_id'              => env('META_APP_ID'),
-        'app_secret'          => env('META_APP_SECRET'),
-        'verify_token'        => env('META_VERIFY_TOKEN'),
-        'page_token'          => env('META_PAGE_TOKEN'),
-        'whatsapp_config_id'  => env('META_WHATSAPP_CONFIG_ID'),
+        'app_id' => env('META_APP_ID'),
+        'app_secret' => env('META_APP_SECRET'),
+        'verify_token' => env('META_VERIFY_TOKEN'),
+        'page_token' => env('META_PAGE_TOKEN'),
+        'whatsapp_config_id' => env('META_WHATSAPP_CONFIG_ID'),
     ],
 
     'openai' => [

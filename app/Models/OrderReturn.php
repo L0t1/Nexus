@@ -30,13 +30,28 @@ class OrderReturn extends Model
         parent::boot();
         static::creating(function (OrderReturn $r) {
             if (empty($r->return_number)) {
-                $r->return_number = 'RET-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+                $r->return_number = 'RET-'.date('Ymd').'-'.strtoupper(Str::random(5));
             }
         });
     }
 
-    public function merchant(): BelongsTo { return $this->belongsTo(Merchant::class); }
-    public function order(): BelongsTo { return $this->belongsTo(Order::class); }
-    public function contact(): BelongsTo { return $this->belongsTo(Contact::class); }
-    public function handler(): BelongsTo { return $this->belongsTo(User::class, 'handled_by'); }
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    public function handler(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handled_by');
+    }
 }

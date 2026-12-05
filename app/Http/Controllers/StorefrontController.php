@@ -27,15 +27,15 @@ class StorefrontController extends Controller
 
         return Inertia::render('Storefront/Show', [
             'merchant' => [
-                'business_name'    => $merchant->business_name,
-                'phone'            => $merchant->phone,
-                'city'             => $merchant->city,
-                'country'          => $merchant->country,
-                'logo_path'        => $merchant->logo_path,
+                'business_name' => $merchant->business_name,
+                'phone' => $merchant->phone,
+                'city' => $merchant->city,
+                'country' => $merchant->country,
+                'logo_path' => $merchant->logo_path,
                 'default_currency' => $merchant->default_currency ?? 'EUR',
             ],
             'products' => $products,
-            'slug'     => $slug,
+            'slug' => $slug,
         ]);
     }
 
@@ -49,8 +49,8 @@ class StorefrontController extends Controller
 
         return Inertia::render('Storefront/Settings', [
             'storefrontUrl' => url("/shop/{$merchant->business_slug}"),
-            'productCount'  => $products,
-            'slug'          => $merchant->business_slug,
+            'productCount' => $products,
+            'slug' => $merchant->business_slug,
         ]);
     }
 }

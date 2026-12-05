@@ -24,9 +24,9 @@ class AiQuotaWarning extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $limit    = \App\Models\Merchant::AI_MONTHLY_LIMITS[$this->merchant->subscription_tier] ?? 0;
-        $used     = $this->merchant->ai_monthly_messages_count;
-        $isMax    = $this->percentUsed >= 100;
+        $limit = Merchant::AI_MONTHLY_LIMITS[$this->merchant->subscription_tier] ?? 0;
+        $used = $this->merchant->ai_monthly_messages_count;
+        $isMax = $this->percentUsed >= 100;
         $business = $this->merchant->business_name;
 
         $subject = $isMax
@@ -34,14 +34,14 @@ class AiQuotaWarning extends Notification implements ShouldQueue
             : "AI Chat at {$this->percentUsed}% — {$business}";
 
         $headline = $isMax
-            ? "Your AI auto-reply limit has been reached."
+            ? 'Your AI auto-reply limit has been reached.'
             : "Your AI auto-replies are at {$this->percentUsed}% of your monthly limit.";
 
         $body = $isMax
             ? "**{$business}** has used all {$limit} AI auto-replies for this month. "
-              . "Auto-replies are paused until the 1st of next month. You can still reply manually from your inbox."
+              .'Auto-replies are paused until the 1st of next month. You can still reply manually from your inbox.'
             : "**{$business}** has used {$used} out of {$limit} AI auto-replies this month. "
-              . "Consider upgrading to the **Ultimate** plan for unlimited AI replies.";
+              .'Consider upgrading to the **Ultimate** plan for unlimited AI replies.';
 
         return (new MailMessage)
             ->subject($subject)

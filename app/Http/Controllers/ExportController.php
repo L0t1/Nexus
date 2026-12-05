@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Order;
 use App\Models\Contact;
+use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportController extends Controller
@@ -27,11 +26,12 @@ class ExportController extends Controller
             ->latest();
 
         return $this->streamCsv(
-            "orders-" . now()->format('Y-m-d') . ".csv",
+            'orders-'.now()->format('Y-m-d').'.csv',
             ['Order #', 'Customer', 'Phone', 'City', 'Items', 'Subtotal', 'Shipping', 'Total', 'Payment Method', 'Payment Status', 'Fulfillment Status', 'Tracking #', 'Created'],
             $query,
             function (Order $order) {
-                $items = collect($order->items ?? [])->map(fn ($i) => ($i['qty'] ?? 1) . 'x ' . ($i['name'] ?? 'Item'))->implode(', ');
+                $items = collect($order->items ?? [])->map(fn ($i) => ($i['qty'] ?? 1).'x '.($i['name'] ?? 'Item'))->implode(', ');
+
                 return [
                     $order->order_number,
                     $order->customer_name,
@@ -67,7 +67,7 @@ class ExportController extends Controller
             ->latest();
 
         return $this->streamCsv(
-            "contacts-" . now()->format('Y-m-d') . ".csv",
+            'contacts-'.now()->format('Y-m-d').'.csv',
             ['Name', 'Phone', 'Email', 'Platform', 'City', 'Neighborhood', 'Street', 'Tags', 'Total Orders', 'Total Spent', 'Notes', 'Created'],
             $query,
             function (Contact $contact) {
@@ -99,7 +99,7 @@ class ExportController extends Controller
         $query = $merchant->products()->latest();
 
         return $this->streamCsv(
-            "products-" . now()->format('Y-m-d') . ".csv",
+            'products-'.now()->format('Y-m-d').'.csv',
             ['Name', 'SKU', 'Description', 'Price', 'Stock', 'Active', 'Created'],
             $query,
             function (Product $product) {

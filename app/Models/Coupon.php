@@ -24,21 +24,39 @@ class Coupon extends Model
         'expires_at' => 'datetime',
     ];
 
-    public function merchant(): BelongsTo { return $this->belongsTo(Merchant::class); }
-    public function usages(): HasMany { return $this->hasMany(CouponUsage::class); }
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
+    public function usages(): HasMany
+    {
+        return $this->hasMany(CouponUsage::class);
+    }
 
     public function isValid(): bool
     {
-        if (!$this->is_active) return false;
-        if ($this->starts_at && $this->starts_at->isFuture()) return false;
-        if ($this->expires_at && $this->expires_at->isPast()) return false;
-        if ($this->usage_limit && $this->usage_count >= $this->usage_limit) return false;
+        if (! $this->is_active) {
+            return false;
+        }
+        if ($this->starts_at && $this->starts_at->isFuture()) {
+            return false;
+        }
+        if ($this->expires_at && $this->expires_at->isPast()) {
+            return false;
+        }
+        if ($this->usage_limit && $this->usage_count >= $this->usage_limit) {
+            return false;
+        }
+
         return true;
     }
 
     public function calculateDiscount(float $subtotal): float
     {
-        if ($this->min_order_amount && $subtotal < $this->min_order_amount) return 0;
+        if ($this->min_order_amount && $subtotal < $this->min_order_amount) {
+            return 0;
+        }
 
         $discount = $this->type === 'percentage'
             ? $subtotal * ($this->value / 100)

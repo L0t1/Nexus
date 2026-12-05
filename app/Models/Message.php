@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Message extends Model
 {
@@ -59,7 +59,7 @@ class Message extends Model
 
     public function hasAiData(): bool
     {
-        return $this->is_ai_processed && !empty($this->ai_extraction);
+        return $this->is_ai_processed && ! empty($this->ai_extraction);
     }
 
     public function getAiField(string $field, mixed $default = null): mixed

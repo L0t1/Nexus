@@ -41,7 +41,10 @@ class FollowUpSequence extends Model
      */
     public function getConversionRateAttribute(): float
     {
-        if ($this->sent_count === 0) return 0;
+        if ($this->sent_count === 0) {
+            return 0;
+        }
+
         return round(($this->converted_count / $this->sent_count) * 100, 1);
     }
 }

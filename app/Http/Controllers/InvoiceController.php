@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Invoice;
 use App\Models\Order;
-use App\Models\ActivityLog;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Response;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class InvoiceController extends Controller
@@ -25,32 +24,32 @@ class InvoiceController extends Controller
 
         $invoice = Invoice::create([
             'merchant_id' => $merchant->id,
-            'order_id'    => $order->id,
-            'subtotal'    => $order->subtotal,
-            'tax_amount'  => $order->tax_amount ?? 0,
+            'order_id' => $order->id,
+            'subtotal' => $order->subtotal,
+            'tax_amount' => $order->tax_amount ?? 0,
             'discount_amount' => $order->discount_amount ?? 0,
-            'total'       => $order->total,
-            'currency'    => $order->currency ?? $merchant->default_currency ?? 'EUR',
+            'total' => $order->total,
+            'currency' => $order->currency ?? $merchant->default_currency ?? 'EUR',
             'merchant_details' => [
-                'name'    => $merchant->business_name,
-                'phone'   => $merchant->phone,
-                'email'   => $merchant->email,
+                'name' => $merchant->business_name,
+                'phone' => $merchant->phone,
+                'email' => $merchant->email,
                 'address' => $merchant->address,
-                'city'    => $merchant->city,
+                'city' => $merchant->city,
                 'country' => $merchant->country,
             ],
             'customer_details' => [
-                'name'  => $order->customer_name,
+                'name' => $order->customer_name,
                 'phone' => $order->customer_phone,
-                'city'  => $order->shipping_city,
+                'city' => $order->shipping_city,
                 'address' => $order->full_shipping_address,
             ],
             'issued_at' => now(),
-            'due_at'    => now()->addDays(30),
+            'due_at' => now()->addDays(30),
         ]);
 
         ActivityLog::record($merchant->id, 'invoice.generated', "Invoice {$invoice->invoice_number} generated for order {$order->order_number}.", 'Invoice', $invoice->id, [
-            'order' => $order->order_number
+            'order' => $order->order_number,
         ]);
 
         return back()->with('success', "Invoice {$invoice->invoice_number} generated.");

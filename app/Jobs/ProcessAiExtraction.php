@@ -15,11 +15,10 @@ class ProcessAiExtraction implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 10;
 
-    public function __construct(public Message $message)
-    {
-    }
+    public function __construct(public Message $message) {}
 
     public function handle(AiExtractionService $aiService): void
     {
@@ -33,7 +32,7 @@ class ProcessAiExtraction implements ShouldQueue
             $conversation = $message->conversation;
 
             if ($conversation && $conversation->merchant?->hasFeature('ai_chat')) {
-                \App\Jobs\ProcessAiOrder::dispatch($message, $conversation);
+                ProcessAiOrder::dispatch($message, $conversation);
             }
         }
     }

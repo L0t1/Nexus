@@ -38,12 +38,12 @@ class OrderEvent extends Model
     public static function log(Order $order, string $type, string $description, array $metadata = [], ?int $userId = null, bool $isSystem = false): self
     {
         return static::create([
-            'order_id'    => $order->id,
-            'user_id'     => $userId ?? auth()->id(),
-            'type'        => $type,
+            'order_id' => $order->id,
+            'user_id' => $userId ?? auth()->id(),
+            'type' => $type,
             'description' => $description,
-            'metadata'    => $metadata ?: null,
-            'is_system'   => $isSystem,
+            'metadata' => $metadata ?: null,
+            'is_system' => $isSystem,
         ]);
     }
 }

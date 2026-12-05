@@ -44,7 +44,7 @@ class ScheduledMessage extends Model
     public function scopeDue($query)
     {
         return $query->where('status', 'pending')
-                     ->where('scheduled_at', '<=', now());
+            ->where('scheduled_at', '<=', now());
     }
 
     public function scopePending($query)

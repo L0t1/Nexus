@@ -37,14 +37,16 @@ class AutoTagRule extends Model
     {
         $contactValue = $contact->{$this->field} ?? null;
 
-        if ($contactValue === null) return false;
+        if ($contactValue === null) {
+            return false;
+        }
 
         return match ($this->operator) {
-            '>'  => $contactValue > $this->value,
+            '>' => $contactValue > $this->value,
             '>=' => $contactValue >= $this->value,
-            '<'  => $contactValue < $this->value,
+            '<' => $contactValue < $this->value,
             '<=' => $contactValue <= $this->value,
-            '='  => (string) $contactValue === (string) $this->value,
+            '=' => (string) $contactValue === (string) $this->value,
             '!=' => (string) $contactValue !== (string) $this->value,
             default => false,
         };

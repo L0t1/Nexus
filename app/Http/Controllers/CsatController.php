@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CsatSurvey;
-use App\Models\Order;
-use App\Models\Message;
-use App\Models\ActivityLog;
 use App\Jobs\SendOutboundMessage;
+use App\Models\ActivityLog;
+use App\Models\CsatSurvey;
+use App\Models\Message;
+use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -33,7 +33,7 @@ class CsatController extends Controller
             ->where('status', 'completed')
             ->where('created_at', '>=', now()->subDays($days));
 
-        $avgRating    = round($completed->avg('rating') ?? 0, 1);
+        $avgRating = round($completed->avg('rating') ?? 0, 1);
         $totalRatings = $completed->count();
         $distribution = CsatSurvey::where('merchant_id', $merchant->id)
             ->where('status', 'completed')
@@ -44,17 +44,17 @@ class CsatController extends Controller
             ->toArray();
 
         // NPS-style calculation: promoters (4-5) - detractors (1-2) / total
-        $promoters  = ($distribution[5] ?? 0) + ($distribution[4] ?? 0);
+        $promoters = ($distribution[5] ?? 0) + ($distribution[4] ?? 0);
         $detractors = ($distribution[1] ?? 0) + ($distribution[2] ?? 0);
         $nps = $totalRatings > 0 ? round((($promoters - $detractors) / $totalRatings) * 100) : 0;
 
         return Inertia::render('Csat/Index', [
-            'surveys'      => $surveys,
-            'avgRating'    => $avgRating,
+            'surveys' => $surveys,
+            'avgRating' => $avgRating,
             'totalRatings' => $totalRatings,
             'distribution' => $distribution,
-            'nps'          => $nps,
-            'days'         => $days,
+            'nps' => $nps,
+            'days' => $days,
         ]);
     }
 
@@ -76,26 +76,26 @@ class CsatController extends Controller
             $survey = $existing;
         } else {
             $survey = CsatSurvey::create([
-                'merchant_id'     => $merchant->id,
-                'order_id'        => $order->id,
-                'contact_id'      => $order->contact_id,
+                'merchant_id' => $merchant->id,
+                'order_id' => $order->id,
+                'contact_id' => $order->contact_id,
                 'conversation_id' => $order->conversation_id,
-                'sent_at'         => now(),
-                'token'           => Str::random(32),
-                'status'          => 'pending',
+                'sent_at' => now(),
+                'token' => Str::random(32),
+                'status' => 'pending',
             ]);
         }
 
-        $link = config('app.public_url', config('app.url')) . "/feedback/{$survey->token}";
+        $link = config('app.public_url', config('app.url'))."/feedback/{$survey->token}";
 
         // AUTOMATION: Send link to customer if conversation exists
         if ($order->conversation_id) {
             $conversation = $order->conversation;
-            
+
             // Determine language (default to Albanian if merchant city/country suggests it, or from settings)
             $locale = $merchant->settings['language'] ?? ($merchant->country === 'Albania' ? 'sq' : 'en');
-            
-            $body = $locale === 'sq' 
+
+            $body = $locale === 'sq'
                 ? "Faleminderit që zgjodhët {$merchant->business_name}! Do të vlerësonim shumë reagimin tuaj për porosinë tuaj të fundit: {$link}"
                 : "Thank you for choosing {$merchant->business_name}! We would greatly appreciate your feedback on your recent order: {$link}";
 
@@ -109,16 +109,16 @@ class CsatController extends Controller
                 'status' => 'queued',
             ]);
 
-            \App\Jobs\SendOutboundMessage::dispatch($message, $conversation);
+            SendOutboundMessage::dispatch($message, $conversation);
         }
 
         ActivityLog::record($merchant->id, 'csat.sent', "CSAT survey sent for order {$order->order_number}.", 'CsatSurvey', $survey->id, [
-            'order' => $order->order_number
+            'order' => $order->order_number,
         ]);
-        
+
         return back()->with([
             'success' => 'CSAT survey generated and sent to customer.',
-            'csat_link' => $link
+            'csat_link' => $link,
         ]);
     }
 
@@ -143,13 +143,13 @@ class CsatController extends Controller
         $survey = CsatSurvey::where('token', $token)->where('status', 'pending')->firstOrFail();
 
         $validated = $request->validate([
-            'rating'   => 'required|integer|min:1|max:5',
+            'rating' => 'required|integer|min:1|max:5',
             'feedback' => 'nullable|string|max:2000',
         ]);
 
         $survey->update([
             ...$validated,
-            'status'       => 'completed',
+            'status' => 'completed',
             'completed_at' => now(),
         ]);
 

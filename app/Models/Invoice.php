@@ -30,11 +30,18 @@ class Invoice extends Model
         parent::boot();
         static::creating(function (Invoice $inv) {
             if (empty($inv->invoice_number)) {
-                $inv->invoice_number = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+                $inv->invoice_number = 'INV-'.date('Ymd').'-'.strtoupper(Str::random(5));
             }
         });
     }
 
-    public function merchant(): BelongsTo { return $this->belongsTo(Merchant::class); }
-    public function order(): BelongsTo { return $this->belongsTo(Order::class); }
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
 }

@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Coupon;
-use App\Models\CouponUsage;
 use App\Models\ActivityLog;
+use App\Models\Coupon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,32 +28,33 @@ class CouponController extends Controller
     {
         $merchant = $request->user()->merchant;
         $validated = $request->validate([
-            'code'               => 'required|string|max:50|alpha_dash|unique:coupons,code,NULL,id,merchant_id,' . $merchant->id,
-            'name'               => 'required|string|max:100',
-            'type'               => 'required|in:percentage,fixed',
-            'value'              => 'required|numeric|min:0.01',
-            'min_order_amount'   => 'nullable|numeric|min:0',
-            'max_discount_amount'=> 'nullable|numeric|min:0',
-            'usage_limit'        => 'nullable|integer|min:1',
+            'code' => 'required|string|max:50|alpha_dash|unique:coupons,code,NULL,id,merchant_id,'.$merchant->id,
+            'name' => 'required|string|max:100',
+            'type' => 'required|in:percentage,fixed',
+            'value' => 'required|numeric|min:0.01',
+            'min_order_amount' => 'nullable|numeric|min:0',
+            'max_discount_amount' => 'nullable|numeric|min:0',
+            'usage_limit' => 'nullable|integer|min:1',
             'per_customer_limit' => 'nullable|integer|min:1',
-            'starts_at'          => 'nullable|date',
-            'expires_at'         => 'nullable|date|after:now',
+            'starts_at' => 'nullable|date',
+            'expires_at' => 'nullable|date|after:now',
         ]);
 
         if (empty($validated['starts_at'])) {
             $validated['starts_at'] = now();
         }
 
-        if (!empty($validated['expires_at'])) {
-            $validated['expires_at'] = \Illuminate\Support\Carbon::parse($validated['expires_at'])->endOfDay();
+        if (! empty($validated['expires_at'])) {
+            $validated['expires_at'] = Carbon::parse($validated['expires_at'])->endOfDay();
         }
 
         $validated['code'] = strtoupper($validated['code']);
         $coupon = $merchant->coupons()->create($validated);
 
         ActivityLog::record($merchant->id, 'coupon.created', "Coupon {$coupon->code} created.", 'Coupon', $coupon->id, [
-            'code' => $coupon->code
+            'code' => $coupon->code,
         ]);
+
         return back()->with('success', "Coupon \"{$coupon->code}\" created.");
     }
 
@@ -62,23 +63,24 @@ class CouponController extends Controller
         abort_unless($coupon->merchant_id === $request->user()->merchant?->id, 403);
 
         $validated = $request->validate([
-            'name'               => 'required|string|max:100',
-            'type'               => 'required|in:percentage,fixed',
-            'value'              => 'required|numeric|min:0.01',
-            'min_order_amount'   => 'nullable|numeric|min:0',
-            'max_discount_amount'=> 'nullable|numeric|min:0',
-            'usage_limit'        => 'nullable|integer|min:1',
+            'name' => 'required|string|max:100',
+            'type' => 'required|in:percentage,fixed',
+            'value' => 'required|numeric|min:0.01',
+            'min_order_amount' => 'nullable|numeric|min:0',
+            'max_discount_amount' => 'nullable|numeric|min:0',
+            'usage_limit' => 'nullable|integer|min:1',
             'per_customer_limit' => 'nullable|integer|min:1',
-            'is_active'          => 'boolean',
-            'starts_at'          => 'nullable|date',
-            'expires_at'         => 'nullable|date',
+            'is_active' => 'boolean',
+            'starts_at' => 'nullable|date',
+            'expires_at' => 'nullable|date',
         ]);
 
-        if (!empty($validated['expires_at'])) {
-            $validated['expires_at'] = \Illuminate\Support\Carbon::parse($validated['expires_at'])->endOfDay();
+        if (! empty($validated['expires_at'])) {
+            $validated['expires_at'] = Carbon::parse($validated['expires_at'])->endOfDay();
         }
 
         $coupon->update($validated);
+
         return back()->with('success', 'Coupon updated.');
     }
 
@@ -86,6 +88,7 @@ class CouponController extends Controller
     {
         abort_unless($coupon->merchant_id === $request->user()->merchant?->id, 403);
         $coupon->delete();
+
         return back()->with('success', 'Coupon deleted.');
     }
 
@@ -100,17 +103,23 @@ class CouponController extends Controller
 
         $coupon = Coupon::where('merchant_id', $merchant->id)->where('code', $code)->first();
 
-        if (!$coupon) return response()->json(['valid' => false, 'error' => 'Coupon not found.']);
-        if (!$coupon->isValid()) return response()->json(['valid' => false, 'error' => 'Coupon is expired or inactive.']);
+        if (! $coupon) {
+            return response()->json(['valid' => false, 'error' => 'Coupon not found.']);
+        }
+        if (! $coupon->isValid()) {
+            return response()->json(['valid' => false, 'error' => 'Coupon is expired or inactive.']);
+        }
 
         $discount = $coupon->calculateDiscount($subtotal);
-        if ($discount <= 0) return response()->json(['valid' => false, 'error' => "Minimum order €{$coupon->min_order_amount} required."]);
+        if ($discount <= 0) {
+            return response()->json(['valid' => false, 'error' => "Minimum order €{$coupon->min_order_amount} required."]);
+        }
 
         return response()->json([
-            'valid'    => true,
+            'valid' => true,
             'coupon_id' => $coupon->id,
             'discount' => $discount,
-            'label'    => $coupon->type === 'percentage' ? "{$coupon->value}% off" : "€{$coupon->value} off",
+            'label' => $coupon->type === 'percentage' ? "{$coupon->value}% off" : "€{$coupon->value} off",
         ]);
     }
 }

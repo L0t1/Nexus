@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Merchant;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +14,7 @@ return new class extends Migration
         });
 
         // Mark all existing merchants as onboarded so they aren't forced through it
-        \App\Models\Merchant::query()->update(['onboarding_completed' => true]);
+        Merchant::query()->update(['onboarding_completed' => true]);
     }
 
     public function down(): void

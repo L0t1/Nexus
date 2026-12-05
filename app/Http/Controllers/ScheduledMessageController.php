@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ScheduledMessage;
 use App\Models\FollowUpSequence;
+use App\Models\ScheduledMessage;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,9 +20,9 @@ class ScheduledMessageController extends Controller
         $merchant = $request->user()->merchant;
 
         $validated = $request->validate([
-            'conversation_id' => 'required|exists:conversations,id,merchant_id,' . $merchant->id,
-            'body'            => 'required|string|max:5000',
-            'scheduled_at'    => 'required|date|after:now',
+            'conversation_id' => 'required|exists:conversations,id,merchant_id,'.$merchant->id,
+            'body' => 'required|string|max:5000',
+            'scheduled_at' => 'required|date|after:now',
         ]);
 
         $merchant->scheduledMessages()->create([
@@ -29,7 +30,7 @@ class ScheduledMessageController extends Controller
             'created_by' => $request->user()->id,
         ]);
 
-        return back()->with('success', 'Message scheduled for ' . \Carbon\Carbon::parse($validated['scheduled_at'])->format('M d, H:i') . '.');
+        return back()->with('success', 'Message scheduled for '.Carbon::parse($validated['scheduled_at'])->format('M d, H:i').'.');
     }
 
     /**
@@ -52,7 +53,7 @@ class ScheduledMessageController extends Controller
     {
         $merchant = $request->user()->merchant;
 
-        if (!$merchant->hasFeature('ai_chat')) {
+        if (! $merchant->hasFeature('ai_chat')) {
             return redirect('/subscription')->with('error', 'Follow-up sequences require the Ultimate plan.');
         }
 
@@ -70,7 +71,7 @@ class ScheduledMessageController extends Controller
             ->get();
 
         return Inertia::render('FollowUps/Index', [
-            'sequences'         => $sequences,
+            'sequences' => $sequences,
             'scheduledMessages' => $scheduledMessages,
         ]);
     }
@@ -83,9 +84,9 @@ class ScheduledMessageController extends Controller
         $merchant = $request->user()->merchant;
 
         $validated = $request->validate([
-            'name'              => 'required|string|max:100',
-            'message_template'  => 'required|string|max:2000',
-            'delay_hours'       => 'required|integer|min:1|max:168', // max 1 week
+            'name' => 'required|string|max:100',
+            'message_template' => 'required|string|max:2000',
+            'delay_hours' => 'required|integer|min:1|max:168', // max 1 week
             'trigger_condition' => 'required|in:no_order,no_reply',
         ]);
 
@@ -101,9 +102,10 @@ class ScheduledMessageController extends Controller
     {
         abort_unless($sequence->merchant_id === $request->user()->merchant?->id, 403);
 
-        $sequence->update(['is_active' => !$sequence->is_active]);
+        $sequence->update(['is_active' => ! $sequence->is_active]);
 
         $status = $sequence->is_active ? 'enabled' : 'paused';
+
         return back()->with('success', "Sequence \"{$sequence->name}\" {$status}.");
     }
 

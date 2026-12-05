@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -12,7 +13,7 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        if (!$request->user()->merchant->hasFeature('products')) {
+        if (! $request->user()->merchant->hasFeature('products')) {
             return redirect('/subscription')->with('error', 'Products are locked. Upgrade your plan to access this feature!');
         }
 
@@ -33,7 +34,7 @@ class ProductController extends Controller
                 'nullable',
                 'string',
                 'max:255',
-                Rule::unique('products')->where(fn ($q) => $q->where('merchant_id', $request->user()->merchant_id))
+                Rule::unique('products')->where(fn ($q) => $q->where('merchant_id', $request->user()->merchant_id)),
             ],
             'description' => 'nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
@@ -48,7 +49,7 @@ class ProductController extends Controller
         unset($validated['image']);
 
         $product = $request->user()->merchant->products()->create($validated);
-        \App\Models\ActivityLog::record($request->user()->merchant_id, 'product.created', "Created product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
+        ActivityLog::record($request->user()->merchant_id, 'product.created', "Created product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
 
         return redirect()->back()->with('success', 'Product created successfully.');
     }
@@ -63,7 +64,7 @@ class ProductController extends Controller
                 'nullable',
                 'string',
                 'max:255',
-                Rule::unique('products')->where(fn ($q) => $q->where('merchant_id', $request->user()->merchant_id))->ignore($product->id)
+                Rule::unique('products')->where(fn ($q) => $q->where('merchant_id', $request->user()->merchant_id))->ignore($product->id),
             ],
             'description' => 'nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
@@ -82,7 +83,7 @@ class ProductController extends Controller
         unset($validated['image']);
 
         $product->update($validated);
-        \App\Models\ActivityLog::record($request->user()->merchant_id, 'product.updated', "Updated product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
+        ActivityLog::record($request->user()->merchant_id, 'product.updated', "Updated product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
 
         return redirect()->back()->with('success', 'Product updated successfully.');
     }
@@ -90,8 +91,8 @@ class ProductController extends Controller
     public function destroy(Request $request, Product $product)
     {
         abort_unless($product->merchant_id === $request->user()->merchant?->id, 403);
-        
-        \App\Models\ActivityLog::record($request->user()->merchant_id, 'product.deleted', "Deleted product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
+
+        ActivityLog::record($request->user()->merchant_id, 'product.deleted', "Deleted product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
         $product->delete();
 
         return redirect()->back()->with('success', 'Product deleted successfully.');

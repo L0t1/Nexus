@@ -16,16 +16,18 @@ class AiExtractionService
     {
         $apiKey = config('services.openai.api_key');
 
-        if (!$apiKey) {
+        if (! $apiKey) {
             // Fallback: basic regex extraction when no API key configured
             $this->extractWithRegex($message);
+
             return;
         }
 
         $merchant = $message->conversation?->merchant;
-        if ($merchant && !$merchant->canSendAiReply()) {
+        if ($merchant && ! $merchant->canSendAiReply()) {
             Log::info('AI extraction skipped: merchant quota exceeded', ['merchant_id' => $merchant->id]);
             $this->extractWithRegex($message);
+
             return;
         }
 
@@ -64,7 +66,7 @@ class AiExtractionService
                     ]);
 
                     // Automatically create/update a draft order if intent is high
-                    if (!empty($data['has_order_intent'])) {
+                    if (! empty($data['has_order_intent'])) {
                         $this->createDraftOrder($message, $data);
                     }
                 }
@@ -109,7 +111,7 @@ class AiExtractionService
         if (preg_match('/(?:rr\.?\s*|rruga\s+|adresa\s+|ne\s+|në\s+|te\s+|të\s+)([a-zA-Z\s]{4,30})(?:,|\.|\d|$)/iu', $text, $match)) {
             $street = trim($match[1]);
             // Ignore if it accidentally grabbed the city name or generic words
-            if (!in_array(ucfirst(strtolower($street)), $cities) && !str_starts_with(strtolower($street), 'kete numer')) {
+            if (! in_array(ucfirst(strtolower($street)), $cities) && ! str_starts_with(strtolower($street), 'kete numer')) {
                 $data['street_address'] = $street;
             }
         }
@@ -119,7 +121,7 @@ class AiExtractionService
 
         // Quantity extraction
         if (preg_match('/\b(?:du|dua|porosi|doj|want|buy|order|bon)\s+(\d{1,2})\b/iu', $text, $match)) {
-            $data['quantity'] = (int)$match[1];
+            $data['quantity'] = (int) $match[1];
         }
 
         // Product intent (keywords including Albanian slang)
@@ -127,7 +129,7 @@ class AiExtractionService
         foreach ($orderKeywords as $kw) {
             if (stripos($text, $kw) !== false) {
                 // Try to extract 1-5 words after the keyword as the product name
-                if (preg_match('/\b' . preg_quote($kw, '/') . '\b\s+(?:\d{1,2}|a|an|një|nje|some|nji)?\s*([a-zA-Z\s]{3,25})(?:\.|\,|my address|$|ne\b|në\b|te\b|të\b|adres|rr\b)/iu', $text, $match)) {
+                if (preg_match('/\b'.preg_quote($kw, '/').'\b\s+(?:\d{1,2}|a|an|një|nje|some|nji)?\s*([a-zA-Z\s]{3,25})(?:\.|\,|my address|$|ne\b|në\b|te\b|të\b|adres|rr\b)/iu', $text, $match)) {
                     $data['product_intent'] = trim($match[1]);
                 } else {
                     $data['product_intent'] = 'Unknown Product';
@@ -136,7 +138,7 @@ class AiExtractionService
             }
         }
 
-        if (!empty($data)) {
+        if (! empty($data)) {
             $message->update([
                 'ai_extraction' => $data,
                 'is_ai_processed' => true,
@@ -177,7 +179,7 @@ PROMPT;
 
     private function hasUsefulData(array $data): bool
     {
-        return !empty(array_filter([
+        return ! empty(array_filter([
             $data['customer_name'] ?? null,
             $data['phone_number'] ?? null,
             $data['city'] ?? null,
@@ -189,7 +191,9 @@ PROMPT;
     private function createDraftOrder(Message $message, array $data): void
     {
         $conversation = $message->conversation;
-        if (!$conversation) return;
+        if (! $conversation) {
+            return;
+        }
 
         // Find existing draft for this conversation, or create a new one
         $order = Order::firstOrNew([
@@ -206,7 +210,7 @@ PROMPT;
         $order->shipping_street = $data['street_address'] ?? $order->shipping_street;
         $order->is_ai_generated = true;
 
-        if (!empty($data['product_intent'])) {
+        if (! empty($data['product_intent'])) {
             $items = $order->items ?? [];
             if (empty($items)) {
                 $items[] = [

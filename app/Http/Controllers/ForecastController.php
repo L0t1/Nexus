@@ -62,19 +62,19 @@ class ForecastController extends Controller
 
             if ($totalDemand > $currentStock) {
                 $restockRecommendations[] = [
-                    'product'       => $productName,
+                    'product' => $productName,
                     'current_stock' => $currentStock,
-                    'predicted_7d'  => $totalDemand,
-                    'shortfall'     => $totalDemand - $currentStock,
-                    'trend'         => $next7Days->first()?->trend ?? 'stable',
+                    'predicted_7d' => $totalDemand,
+                    'shortfall' => $totalDemand - $currentStock,
+                    'trend' => $next7Days->first()?->trend ?? 'stable',
                 ];
             }
         }
 
         return Inertia::render('Forecast/Index', [
-            'forecasts'              => $forecasts,
-            'salesHistory'           => $salesHistory,
-            'lowStockProducts'       => $lowStockProducts,
+            'forecasts' => $forecasts,
+            'salesHistory' => $salesHistory,
+            'lowStockProducts' => $lowStockProducts,
             'restockRecommendations' => $restockRecommendations,
         ]);
     }
@@ -86,7 +86,9 @@ class ForecastController extends Controller
     private function generateForecasts($merchant): void
     {
         $cacheKey = "merchant:{$merchant->id}:forecasts_generated";
-        if (Cache::has($cacheKey)) return; // Already generated today
+        if (Cache::has($cacheKey)) {
+            return;
+        } // Already generated today
 
         // Get sales data for last 60 days
         $orders = $merchant->orders()
@@ -135,11 +137,11 @@ class ForecastController extends Controller
                 DemandForecast::updateOrCreate(
                     ['merchant_id' => $merchant->id, 'product_name' => $productName, 'forecast_date' => $forecastDate],
                     [
-                        'product_id'       => $merchant->products()->where('name', $productName)->value('id'),
+                        'product_id' => $merchant->products()->where('name', $productName)->value('id'),
                         'predicted_demand' => $predicted,
-                        'confidence'       => $confidence,
-                        'trend'            => $trend,
-                        'factors'          => ['method' => 'moving_average_7d', 'weekend_adjusted' => in_array($dayOfWeek, [0, 6])],
+                        'confidence' => $confidence,
+                        'trend' => $trend,
+                        'factors' => ['method' => 'moving_average_7d', 'weekend_adjusted' => in_array($dayOfWeek, [0, 6])],
                     ]
                 );
             }

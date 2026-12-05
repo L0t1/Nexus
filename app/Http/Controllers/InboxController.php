@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendOutboundMessage;
+use App\Models\ActivityLog;
 use App\Models\Conversation;
 use App\Models\Message;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,9 +29,9 @@ class InboxController extends Controller
             });
 
         if ($hasPriorityInbox) {
-            $query->withCount(['orders' => fn($q) => $q->where('fulfillment_status', 'delivered')])
-                  ->orderByDesc('orders_count')
-                  ->orderByDesc('last_message_at');
+            $query->withCount(['orders' => fn ($q) => $q->where('fulfillment_status', 'delivered')])
+                ->orderByDesc('orders_count')
+                ->orderByDesc('last_message_at');
         } else {
             $query->latest('last_message_at');
         }
@@ -78,11 +80,11 @@ class InboxController extends Controller
             ->get();
 
         return Inertia::render('Inbox/Show', [
-            'conversation'      => $conversation,
-            'messages'          => $messages,
-            'orders'            => $orders,
-            'products'          => $products,
-            'templates'         => $templates,
+            'conversation' => $conversation,
+            'messages' => $messages,
+            'orders' => $orders,
+            'products' => $products,
+            'templates' => $templates,
             'scheduledMessages' => $scheduledMessages,
         ]);
     }
@@ -103,11 +105,11 @@ class InboxController extends Controller
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('chat-images', 'public');
             $type = 'image';
-            $media = ['url' => asset('storage/' . $path), 'path' => $path];
+            $media = ['url' => asset('storage/'.$path), 'path' => $path];
         }
 
         // Must have either text or image
-        if (empty($validated['body']) && !$media) {
+        if (empty($validated['body']) && ! $media) {
             return back();
         }
 
@@ -125,11 +127,11 @@ class InboxController extends Controller
 
         // Dispatch job to send via platform API (IG/WA/FB)
         if ($conversation->platform !== 'manual') {
-            \App\Jobs\SendOutboundMessage::dispatch($message, $conversation);
+            SendOutboundMessage::dispatch($message, $conversation);
         }
 
         // Activity Log
-        \App\Models\ActivityLog::record($conversation->merchant_id, 'message.sent', "Sent message to {$conversation->contact->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact->name]);
+        ActivityLog::record($conversation->merchant_id, 'message.sent', "Sent message to {$conversation->contact->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact->name]);
 
         return back();
     }
@@ -137,12 +139,12 @@ class InboxController extends Controller
     public function destroy(Request $request, Conversation $conversation): RedirectResponse
     {
         abort_unless($conversation->merchant_id === $request->user()->merchant?->id, 403);
-        
-        \App\Models\ActivityLog::record($conversation->merchant_id, 'conversation.deleted', "Deleted conversation with {$conversation->contact->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact->name]);
+
+        ActivityLog::record($conversation->merchant_id, 'conversation.deleted', "Deleted conversation with {$conversation->contact->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact->name]);
 
         $conversation->messages()->delete();
         $conversation->delete();
-        
+
         return redirect()->route('inbox.index')->with('success', 'Conversation deleted.');
     }
 }

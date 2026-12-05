@@ -13,7 +13,7 @@ class DefaultCourierService implements CourierServiceInterface
 {
     public function createShipment(Order $order): array
     {
-        $trackingNumber = 'NXC-' . strtoupper(Str::random(10));
+        $trackingNumber = 'NXC-'.strtoupper(Str::random(10));
 
         // In production: call the courier API here
         // $response = Http::post('https://courier-api.com/shipments', [...]);

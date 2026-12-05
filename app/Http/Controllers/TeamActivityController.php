@@ -17,7 +17,7 @@ class TeamActivityController extends Controller
         $days = min((int) $request->input('days', 7), 90);
 
         // Guard: if the activity_logs table doesn't exist or is empty, render with defaults
-        if (!Schema::hasTable('activity_logs')) {
+        if (! Schema::hasTable('activity_logs')) {
             return $this->renderEmpty($days, $request);
         }
 
@@ -35,7 +35,7 @@ class TeamActivityController extends Controller
 
             $activeDaysExpr = $isSqlite
                 ? "COUNT(DISTINCT strftime('%Y-%m-%d', created_at))"
-                : "COUNT(DISTINCT CAST(created_at AS DATE))";
+                : 'COUNT(DISTINCT CAST(created_at AS DATE))';
 
             $agentRows = ActivityLog::where('merchant_id', $merchant->id)
                 ->where('created_at', '>=', now()->subDays($days))
@@ -50,37 +50,38 @@ class TeamActivityController extends Controller
             $userNames = DB::table('users')->whereIn('id', $userIds)->pluck('name', 'id');
 
             $agentStats = $agentRows->map(fn ($row) => [
-                'user_id'     => $row->user_id,
-                'name'        => $userNames[$row->user_id] ?? 'Unknown',
-                'actions'     => (int) $row->actions,
+                'user_id' => $row->user_id,
+                'name' => $userNames[$row->user_id] ?? 'Unknown',
+                'actions' => (int) $row->actions,
                 'active_days' => (int) $row->active_days,
             ]);
 
             // Action type breakdown — Cross-database compatible (grouped in PHP)
             $rawActions = ActivityLog::where('merchant_id', $merchant->id)
                 ->where('created_at', '>=', now()->subDays($days))
-                ->selectRaw("action, COUNT(*) as count")
+                ->selectRaw('action, COUNT(*) as count')
                 ->groupBy('action')
                 ->get();
 
             $actionTypes = [];
             foreach ($rawActions as $row) {
-                $category = str_contains($row->action, '.') 
-                    ? explode('.', $row->action)[0] 
+                $category = str_contains($row->action, '.')
+                    ? explode('.', $row->action)[0]
                     : $row->action;
-                
+
                 $actionTypes[$category] = ($actionTypes[$category] ?? 0) + $row->count;
             }
 
             return Inertia::render('TeamActivity/Index', [
-                'logs'        => $logs,
-                'agentStats'  => $agentStats,
+                'logs' => $logs,
+                'agentStats' => $agentStats,
                 'actionTypes' => $actionTypes,
-                'days'        => $days,
-                'filters'     => $request->only(['user_id', 'action', 'days']),
+                'days' => $days,
+                'filters' => $request->only(['user_id', 'action', 'days']),
             ]);
         } catch (\Throwable $e) {
             report($e);
+
             return $this->renderEmpty($days, $request);
         }
     }
@@ -91,11 +92,11 @@ class TeamActivityController extends Controller
     private function renderEmpty(int $days, Request $request): Response
     {
         return Inertia::render('TeamActivity/Index', [
-            'logs'        => ['data' => [], 'links' => [], 'meta' => []],
-            'agentStats'  => [],
+            'logs' => ['data' => [], 'links' => [], 'meta' => []],
+            'agentStats' => [],
             'actionTypes' => [],
-            'days'        => $days,
-            'filters'     => $request->only(['user_id', 'action', 'days']),
+            'days' => $days,
+            'filters' => $request->only(['user_id', 'action', 'days']),
         ]);
     }
 }

@@ -2,26 +2,24 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\Merchant;
+use App\Models\ActivityLog;
+use App\Models\AutoTagRule;
 use App\Models\Contact;
 use App\Models\Conversation;
+use App\Models\Coupon;
+use App\Models\CsatSurvey;
+use App\Models\DemandForecast;
+use App\Models\FollowUpSequence;
+use App\Models\Invoice;
+use App\Models\Merchant;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\OrderEvent;
-use App\Models\Product;
-use App\Models\Tag;
-use App\Models\AutoTagRule;
-use App\Models\ReplyTemplate;
-use App\Models\ScheduledMessage;
-use App\Models\FollowUpSequence;
-use App\Models\Coupon;
-use App\Models\CouponUsage;
-use App\Models\Invoice;
-use App\Models\CsatSurvey;
 use App\Models\OrderReturn;
-use App\Models\ActivityLog;
-use App\Models\DemandForecast;
+use App\Models\Product;
+use App\Models\ReplyTemplate;
+use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
@@ -35,7 +33,7 @@ class DatabaseSeeder extends Seeder
         $forceSeed = env('FORCE_SEED', false);
 
         // If admin exists AND we have activity logs, skip (unless forced)
-        if ($existingAdmin && ActivityLog::count() > 0 && !$forceSeed) {
+        if ($existingAdmin && ActivityLog::count() > 0 && ! $forceSeed) {
             return;
         }
 
@@ -128,7 +126,7 @@ class DatabaseSeeder extends Seeder
                 'platform' => $data['platform'],
                 'total_orders' => $data['total_orders'],
                 'total_spent' => $data['total_spent'],
-                'external_id' => 'demo_' . strtolower(str_replace(' ', '_', $data['name'])),
+                'external_id' => 'demo_'.strtolower(str_replace(' ', '_', $data['name'])),
             ]);
         }
 
@@ -206,7 +204,7 @@ class DatabaseSeeder extends Seeder
                 'customer_name' => $contact->name,
                 'customer_phone' => $contact->phone,
                 'shipping_city' => $contact->city,
-                'shipping_street' => 'Rr. Demo ' . ($j + 1),
+                'shipping_street' => 'Rr. Demo '.($j + 1),
                 'items' => [$od['item']],
                 'subtotal' => $subtotal,
                 'shipping_cost' => $shipping,
@@ -226,7 +224,7 @@ class DatabaseSeeder extends Seeder
             $orders[] = $order;
 
             // Audit events
-            OrderEvent::log($order, 'created', "Order created by " . ($j % 2 === 0 ? $admin->name : $agent->name) . ".", [], $j % 2 === 0 ? $admin->id : $agent->id);
+            OrderEvent::log($order, 'created', 'Order created by '.($j % 2 === 0 ? $admin->name : $agent->name).'.', [], $j % 2 === 0 ? $admin->id : $agent->id);
             if ($od['status'] !== 'draft') {
                 OrderEvent::log($order, 'status_change', "Status changed from draft to {$od['status']}.", ['from' => 'draft', 'to' => $od['status']], $admin->id);
             }
@@ -251,10 +249,10 @@ class DatabaseSeeder extends Seeder
 
         // ── Quick Reply Templates ─────────────────────────
         $templates = [
-            ['shortcut' => 'greeting', 'name' => 'Welcome Greeting', 'body' => "Hi {customer_name}! 👋 Thank you for reaching out to Prishtina Style Shop. How can I help you today?", 'category' => 'greeting', 'usage_count' => 23],
+            ['shortcut' => 'greeting', 'name' => 'Welcome Greeting', 'body' => 'Hi {customer_name}! 👋 Thank you for reaching out to Prishtina Style Shop. How can I help you today?', 'category' => 'greeting', 'usage_count' => 23],
             ['shortcut' => 'orderconfirm', 'name' => 'Order Confirmation', 'body' => "Your order #{order_number} has been confirmed! ✅ We'll notify you once it's dispatched.", 'category' => 'order', 'usage_count' => 15],
-            ['shortcut' => 'shipping', 'name' => 'Shipping Info', 'body' => "We ship across Kosovo with 1-3 day delivery. Standard shipping is €3.00, free on orders over €50! 🚚", 'category' => 'shipping', 'usage_count' => 8],
-            ['shortcut' => 'outofstock', 'name' => 'Out of Stock', 'body' => "Unfortunately, that item is currently out of stock. We expect a restock within 5-7 days. Would you like to be notified?", 'category' => 'product', 'usage_count' => 5],
+            ['shortcut' => 'shipping', 'name' => 'Shipping Info', 'body' => 'We ship across Kosovo with 1-3 day delivery. Standard shipping is €3.00, free on orders over €50! 🚚', 'category' => 'shipping', 'usage_count' => 8],
+            ['shortcut' => 'outofstock', 'name' => 'Out of Stock', 'body' => 'Unfortunately, that item is currently out of stock. We expect a restock within 5-7 days. Would you like to be notified?', 'category' => 'product', 'usage_count' => 5],
             ['shortcut' => 'thankyou', 'name' => 'Thank You', 'body' => "Thank you for shopping with us, {customer_name}! 🙏 Enjoy your order and don't hesitate to reach out if you need anything.", 'category' => 'general', 'usage_count' => 19],
         ];
         foreach ($templates as $t) {
@@ -355,7 +353,7 @@ class DatabaseSeeder extends Seeder
             'Best online shop in Kosovo! 🔥',
             'Item was slightly different from the photo.',
         ];
-        $deliveredOrders = collect($orders)->filter(fn($o) => $o->fulfillment_status === 'delivered')->values();
+        $deliveredOrders = collect($orders)->filter(fn ($o) => $o->fulfillment_status === 'delivered')->values();
         foreach ($deliveredOrders->take(5) as $i => $order) {
             CsatSurvey::create([
                 'merchant_id' => $merchant->id,

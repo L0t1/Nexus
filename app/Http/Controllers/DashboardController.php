@@ -13,7 +13,7 @@ class DashboardController extends Controller
     {
         $merchant = $request->user()->merchant;
 
-        if (!$merchant || !$merchant->onboarding_completed) {
+        if (! $merchant || ! $merchant->onboarding_completed) {
             return Inertia::render('Onboarding');
         }
 
@@ -45,18 +45,18 @@ class DashboardController extends Controller
                 ->first();
 
             return [
-                'total_orders'          => (int) $orderStats->total_orders,
-                'orders_today'          => (int) $orderStats->orders_today,
-                'pending_orders'        => (int) $orderStats->pending_orders,
-                'in_transit'            => (int) $orderStats->in_transit,
-                'delivered'             => (int) $orderStats->delivered,
-                'revenue_today'         => round((float) $orderStats->revenue_today, 2),
-                'revenue_month'         => round((float) $orderStats->revenue_month, 2),
-                'active_conversations'  => (int) $convStats->active_conversations,
-                'unread_conversations'  => (int) $convStats->unread_conversations,
-                'total_contacts'        => $merchant->contacts()->count(),
-                'cod_pending'           => (int) $orderStats->cod_pending_count,
-                'cod_amount'            => round((float) $orderStats->cod_amount, 2),
+                'total_orders' => (int) $orderStats->total_orders,
+                'orders_today' => (int) $orderStats->orders_today,
+                'pending_orders' => (int) $orderStats->pending_orders,
+                'in_transit' => (int) $orderStats->in_transit,
+                'delivered' => (int) $orderStats->delivered,
+                'revenue_today' => round((float) $orderStats->revenue_today, 2),
+                'revenue_month' => round((float) $orderStats->revenue_month, 2),
+                'active_conversations' => (int) $convStats->active_conversations,
+                'unread_conversations' => (int) $convStats->unread_conversations,
+                'total_contacts' => $merchant->contacts()->count(),
+                'cod_pending' => (int) $orderStats->cod_pending_count,
+                'cod_amount' => round((float) $orderStats->cod_amount, 2),
             ];
         });
 
@@ -73,10 +73,9 @@ class DashboardController extends Controller
             ->get();
 
         return Inertia::render('Dashboard', [
-            'stats'               => $stats,
-            'recentOrders'        => $recentOrders,
-            'activeChats'         => $recentConversations,
+            'stats' => $stats,
+            'recentOrders' => $recentOrders,
+            'activeChats' => $recentConversations,
         ]);
     }
 }
-

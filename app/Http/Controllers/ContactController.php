@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Contact;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -36,8 +36,8 @@ class ContactController extends Controller
 
         return Inertia::render('Contacts/Index', [
             'contacts' => $contacts,
-            'tags'     => $allTags,
-            'filters'  => $request->only(['search', 'platform', 'tag']),
+            'tags' => $allTags,
+            'filters' => $request->only(['search', 'platform', 'tag']),
         ]);
     }
 
@@ -55,7 +55,7 @@ class ContactController extends Controller
         $merchantTags = $request->user()->merchant->tags()->get(['id', 'name', 'color']);
 
         return Inertia::render('Contacts/Show', [
-            'contact'      => $contact,
+            'contact' => $contact,
             'merchantTags' => $merchantTags,
         ]);
     }

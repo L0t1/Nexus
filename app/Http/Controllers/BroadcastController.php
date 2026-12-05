@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Contact;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -12,7 +11,7 @@ class BroadcastController extends Controller
     {
         $merchant = $request->user()->merchant;
 
-        if (!$merchant->hasFeature('broadcasts')) {
+        if (! $merchant->hasFeature('broadcasts')) {
             return redirect('/subscription')->with('error', 'Marketing Broadcasts are only available on the Ultimate plan.');
         }
 
@@ -38,19 +37,19 @@ class BroadcastController extends Controller
 
         $merchant = $request->user()->merchant;
 
-        if (!$merchant->hasFeature('broadcasts')) {
+        if (! $merchant->hasFeature('broadcasts')) {
             abort(403, 'Marketing Broadcasts are only available on the Ultimate plan.');
         }
 
         $query = $merchant->contacts();
 
-        if (!empty($validated['city'])) {
+        if (! empty($validated['city'])) {
             $query->where('city', $validated['city']);
         }
-        if (!empty($validated['gender'])) {
+        if (! empty($validated['gender'])) {
             $query->where('gender', $validated['gender']);
         }
-        if (!empty($validated['platform'])) {
+        if (! empty($validated['platform'])) {
             $query->where('platform', $validated['platform']);
         }
         if (isset($validated['min_orders']) && $validated['min_orders'] > 0) {
@@ -65,7 +64,7 @@ class BroadcastController extends Controller
 
         // In a real app, we would dispatch a queued job to chunk over the query.
         // For now, we simulate success and return back.
-        
+
         return back()->with('success', "Broadcast successfully queued for {$contactCount} contacts!");
     }
 }

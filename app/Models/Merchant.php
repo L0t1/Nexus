@@ -2,11 +2,12 @@
 
 namespace App\Models;
 
+use App\Notifications\AiQuotaWarning;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Merchant extends Model
 {
@@ -144,36 +145,36 @@ class Merchant extends Model
 
     // Messages per month each tier may auto-send via AI (null = unlimited)
     public const AI_MONTHLY_LIMITS = [
-        'starter'  => 0,      // No AI
-        'growth'   => 300,    // Basic AI Extraction
-        'scale'    => 1500,   // Full AI Assistant + Auto Replies
+        'starter' => 0,      // No AI
+        'growth' => 300,    // Basic AI Extraction
+        'scale' => 1500,   // Full AI Assistant + Auto Replies
         'ultimate' => null,   // Unlimited (Custom/Enterprise)
     ];
 
     public const FEATURES_MAP = [
-        'starter'  => [
+        'starter' => [
             'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
-            'orders', 'inbox', 'analytics'
+            'orders', 'inbox', 'analytics',
         ],
-        'growth'   => [
+        'growth' => [
             'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
             'orders', 'inbox', 'analytics', 'advanced_analytics',
-            'invoices', 'coupons', 'team_activity', 'ai_extraction'
+            'invoices', 'coupons', 'team_activity', 'ai_extraction',
         ],
-        'scale'    => [
+        'scale' => [
             'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
             'orders', 'inbox', 'analytics', 'advanced_analytics',
-            'broadcasts', 'invoices', 'coupons', 'csat', 'team_activity', 
-            'storefront', 'whatsapp_sync', 'forecast', 'ai_chat', 
-            'ai_extraction', 'smart_order', 'priority_inbox', 'all_channels'
+            'broadcasts', 'invoices', 'coupons', 'csat', 'team_activity',
+            'storefront', 'whatsapp_sync', 'forecast', 'ai_chat',
+            'ai_extraction', 'smart_order', 'priority_inbox', 'all_channels',
         ],
         'ultimate' => [
             'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
             'orders', 'inbox', 'analytics', 'advanced_analytics',
-            'broadcasts', 'invoices', 'coupons', 'csat', 'team_activity', 
-            'storefront', 'whatsapp_sync', 'forecast', 'ai_chat', 
-            'ai_extraction', 'smart_order', 'priority_inbox', 'custom_branding', 
-            'dedicated_support', 'all_channels'
+            'broadcasts', 'invoices', 'coupons', 'csat', 'team_activity',
+            'storefront', 'whatsapp_sync', 'forecast', 'ai_chat',
+            'ai_extraction', 'smart_order', 'priority_inbox', 'custom_branding',
+            'dedicated_support', 'all_channels',
         ],
     ];
 
@@ -193,7 +194,7 @@ class Merchant extends Model
         $tier = $this->subscription_tier ?? 'starter';
 
         // If subscription has expired, fall back to starter
-        if (!$this->isSubscriptionActive()) {
+        if (! $this->isSubscriptionActive()) {
             $tier = 'starter';
         }
 
@@ -212,13 +213,17 @@ class Merchant extends Model
      */
     public function canSendAiReply(): bool
     {
-        if (!$this->hasFeature('ai_chat') && !$this->hasFeature('ai_extraction')) return false;
-        if (!$this->ai_enabled) return false;
+        if (! $this->hasFeature('ai_chat') && ! $this->hasFeature('ai_extraction')) {
+            return false;
+        }
+        if (! $this->ai_enabled) {
+            return false;
+        }
 
         $this->maybeResetMonthlyCounter();
 
-        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS) 
-            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] 
+        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS)
+            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter']
             : 0;
 
         // They can send if:
@@ -239,22 +244,22 @@ class Merchant extends Model
     {
         $this->maybeResetMonthlyCounter();
 
-        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS) 
-            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] 
+        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS)
+            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter']
             : 0;
 
         // If we are still within the monthly limit, increment monthly count
         if ($limit === null || $this->ai_monthly_messages_count < $limit) {
             $this->increment('ai_monthly_messages_count');
             $currentCount = $this->ai_monthly_messages_count;
-            
+
             // Notifications for monthly quota
             if ($limit) {
                 $threshold80 = (int) ceil($limit * 0.8);
                 if ($currentCount === $threshold80) {
-                    $this->owner->notify(new \App\Notifications\AiQuotaWarning($this, 80));
+                    $this->owner->notify(new AiQuotaWarning($this, 80));
                 } elseif ($currentCount >= $limit) {
-                    $this->owner->notify(new \App\Notifications\AiQuotaWarning($this, 100));
+                    $this->owner->notify(new AiQuotaWarning($this, 100));
                 }
             }
         } else {
@@ -272,11 +277,14 @@ class Merchant extends Model
     {
         $limit = self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] ?? 0;
 
-        if ($limit === null) return null;
+        if ($limit === null) {
+            return null;
+        }
 
         $this->maybeResetMonthlyCounter();
 
         $monthlyRemaining = max(0, $limit - $this->ai_monthly_messages_count);
+
         return $monthlyRemaining + $this->ai_extra_credits;
     }
 

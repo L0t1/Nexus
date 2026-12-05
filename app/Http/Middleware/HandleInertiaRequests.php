@@ -58,7 +58,7 @@ class HandleInertiaRequests extends Middleware
                     'logo_path' => $merchant->logo_path,
                     'features' => $merchant->allowed_features,
                     'meta_credentials' => [
-                        'facebook_page_id'  => ($merchant->meta_credentials ?? [])['facebook_page_id'] ?? null,
+                        'facebook_page_id' => ($merchant->meta_credentials ?? [])['facebook_page_id'] ?? null,
                         'instagram_page_id' => ($merchant->meta_credentials ?? [])['instagram_page_id'] ?? null,
                         'whatsapp_phone_id' => ($merchant->meta_credentials ?? [])['whatsapp_phone_id'] ?? null,
                     ],
@@ -76,11 +76,10 @@ class HandleInertiaRequests extends Middleware
 
             'stats' => $merchant ? [
                 'unread_conversations' => fn () => $merchant->conversations()->unread()->count(),
-                'pending_orders'       => fn () => $merchant->orders()->pending()->count(),
-                'cod_pending'          => fn () => $merchant->orders()->codPending()->count(),
-                'cod_amount'           => fn () => (float) $merchant->orders()->codPending()->sum('total'),
+                'pending_orders' => fn () => $merchant->orders()->pending()->count(),
+                'cod_pending' => fn () => $merchant->orders()->codPending()->count(),
+                'cod_amount' => fn () => (float) $merchant->orders()->codPending()->sum('total'),
             ] : null,
         ];
     }
 }
-

@@ -38,7 +38,7 @@ class ReplyTemplateController extends Controller
         $templates = $merchant->replyTemplates()
             ->when($query, function ($q) use ($query) {
                 $q->where('shortcut', 'like', "%{$query}%")
-                  ->orWhere('name', 'like', "%{$query}%");
+                    ->orWhere('name', 'like', "%{$query}%");
             })
             ->orderByDesc('usage_count')
             ->take(10)
@@ -56,8 +56,8 @@ class ReplyTemplateController extends Controller
 
         $validated = $request->validate([
             'shortcut' => 'required|string|max:50|regex:/^\/[a-z0-9_]+$/',
-            'name'     => 'required|string|max:100',
-            'body'     => 'required|string|max:2000',
+            'name' => 'required|string|max:100',
+            'body' => 'required|string|max:2000',
             'category' => 'nullable|in:greeting,pricing,shipping,returns,custom',
         ]);
 
@@ -75,8 +75,8 @@ class ReplyTemplateController extends Controller
 
         $validated = $request->validate([
             'shortcut' => 'required|string|max:50|regex:/^\/[a-z0-9_]+$/',
-            'name'     => 'required|string|max:100',
-            'body'     => 'required|string|max:2000',
+            'name' => 'required|string|max:100',
+            'body' => 'required|string|max:2000',
             'category' => 'nullable|in:greeting,pricing,shipping,returns,custom',
         ]);
 

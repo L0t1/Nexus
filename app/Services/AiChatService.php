@@ -18,38 +18,40 @@ class AiChatService
     {
         $apiKey = config('services.openai.api_key');
 
-        if (!$apiKey) {
+        if (! $apiKey) {
             Log::warning('AiChatService: no OpenAI API key configured');
+
             return null;
         }
 
         $merchant = $conversation->merchant;
 
-        if (!$merchant) {
+        if (! $merchant) {
             return null;
         }
 
         $systemPrompt = $this->buildSystemPrompt($merchant);
-        $history      = $this->buildMessageHistory($conversation, $inboundMessage);
+        $history = $this->buildMessageHistory($conversation, $inboundMessage);
 
         try {
             $response = Http::withToken($apiKey)
                 ->timeout(15)
                 ->post('https://api.openai.com/v1/chat/completions', [
-                    'model'       => config('services.openai.chat_model', 'gpt-4.1-mini'),
-                    'messages'    => array_merge(
+                    'model' => config('services.openai.chat_model', 'gpt-4.1-mini'),
+                    'messages' => array_merge(
                         [['role' => 'system', 'content' => $systemPrompt]],
                         $history,
                     ),
                     'temperature' => 0.6,
-                    'max_tokens'  => 300,
+                    'max_tokens' => 300,
                 ]);
 
-            if (!$response->successful()) {
+            if (! $response->successful()) {
                 Log::warning('AiChatService: OpenAI error', [
-                    'status'   => $response->status(),
-                    'body'     => $response->body(),
+                    'status' => $response->status(),
+                    'body' => $response->body(),
                 ]);
+
                 return null;
             }
 
@@ -58,6 +60,7 @@ class AiChatService
             return $reply !== '' ? $reply : null;
         } catch (\Exception $e) {
             Log::error('AiChatService: exception', ['error' => $e->getMessage()]);
+
             return null;
         }
     }
@@ -68,14 +71,14 @@ class AiChatService
     {
         $info = $merchant->settings['ai_business_info'] ?? [];
 
-        $businessName  = $merchant->business_name;
-        $description   = $info['description']     ?? 'An online business.';
-        $language      = $info['language']         ?? 'auto';
-        $greeting      = $info['greeting']         ?? '';
-        $returnPolicy  = $info['return_policy']    ?? '';
-        $shippingInfo  = $info['shipping_info']    ?? '';
-        $businessHours = $info['business_hours']   ?? '';
-        $faqs          = $info['faqs']             ?? [];
+        $businessName = $merchant->business_name;
+        $description = $info['description'] ?? 'An online business.';
+        $language = $info['language'] ?? 'auto';
+        $greeting = $info['greeting'] ?? '';
+        $returnPolicy = $info['return_policy'] ?? '';
+        $shippingInfo = $info['shipping_info'] ?? '';
+        $businessHours = $info['business_hours'] ?? '';
+        $faqs = $info['faqs'] ?? [];
 
         // ── Active products list ──────────────────────────────────────────────
         $products = $merchant->products()
@@ -86,13 +89,14 @@ class AiChatService
 
         $productLines = $products->map(function ($p) {
             $stock = $p->stock > 0 ? "in stock ({$p->stock})" : 'OUT OF STOCK';
-            $desc  = $p->description ? " — {$p->description}" : '';
+            $desc = $p->description ? " — {$p->description}" : '';
+
             return "- {$p->name} (SKU: {$p->sku}) | Price: {$p->price} | {$stock}{$desc}";
         })->join("\n");
 
         // ── FAQ block ─────────────────────────────────────────────────────────
         $faqBlock = '';
-        if (!empty($faqs)) {
+        if (! empty($faqs)) {
             $faqLines = collect($faqs)->map(fn ($faq) => "Q: {$faq['q']}\nA: {$faq['a']}")->join("\n\n");
             $faqBlock = "\n\nFREQUENTLY ASKED QUESTIONS:\n{$faqLines}";
         }
@@ -105,9 +109,15 @@ class AiChatService
         };
 
         $policyBlock = '';
-        if ($returnPolicy)  $policyBlock .= "\nReturn Policy: {$returnPolicy}";
-        if ($shippingInfo)  $policyBlock .= "\nShipping: {$shippingInfo}";
-        if ($businessHours) $policyBlock .= "\nBusiness Hours: {$businessHours}";
+        if ($returnPolicy) {
+            $policyBlock .= "\nReturn Policy: {$returnPolicy}";
+        }
+        if ($shippingInfo) {
+            $policyBlock .= "\nShipping: {$shippingInfo}";
+        }
+        if ($businessHours) {
+            $policyBlock .= "\nBusiness Hours: {$businessHours}";
+        }
 
         $greetingNote = $greeting ? "\nDefault greeting: {$greeting}" : '';
 
@@ -167,14 +177,14 @@ PROMPT;
 
         $history = $previous->map(function (Message $msg) {
             return [
-                'role'    => $msg->direction === 'inbound' ? 'user' : 'assistant',
+                'role' => $msg->direction === 'inbound' ? 'user' : 'assistant',
                 'content' => $msg->body,
             ];
         })->toArray();
 
         // Append the current inbound message
         $history[] = [
-            'role'    => 'user',
+            'role' => 'user',
             'content' => $currentMessage->body,
         ];
 

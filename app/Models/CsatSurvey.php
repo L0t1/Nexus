@@ -25,9 +25,20 @@ class CsatSurvey extends Model
         static::creating(fn (CsatSurvey $s) => $s->token = $s->token ?: Str::random(64));
     }
 
-    public function merchant(): BelongsTo { return $this->belongsTo(Merchant::class); }
-    public function order(): BelongsTo { return $this->belongsTo(Order::class); }
-    public function contact(): BelongsTo { return $this->belongsTo(Contact::class); }
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
 
     public function getPublicUrlAttribute(): string
     {
