@@ -2,14 +2,23 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatus;
+use App\Enums\StockState;
 use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
+/**
+ * Orders are created and moved between statuses only through
+ * App\Services\OrderService, which keeps stock, totals and the audit trail
+ * consistent. `items` is a JSON snapshot of the order_items rows, kept for
+ * exports, invoices and older screens.
+ */
 class Order extends Model
 {
     use BelongsToMerchant, HasFactory, SoftDeletes;
@@ -19,6 +28,8 @@ class Order extends Model
         'contact_id',
         'conversation_id',
         'created_by',
+        'source',
+        'idempotency_key',
         'order_number',
         'customer_name',
         'customer_phone',
@@ -38,11 +49,17 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'courier_provider',
+        'courier_id',
+        'courier_fee',
         'tracking_number',
         'waybill_path',
         'fulfillment_status',
+        'confirmed_at',
         'dispatched_at',
         'delivered_at',
+        'cancelled_at',
+        'returned_at',
+        'cancel_reason',
         'is_ai_generated',
         'ai_confidence',
         'internal_notes',
@@ -57,12 +74,16 @@ class Order extends Model
         'total' => 'decimal:2',
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
+        'courier_fee' => 'decimal:2',
+        'confirmed_at' => 'datetime',
         'dispatched_at' => 'datetime',
         'delivered_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'returned_at' => 'datetime',
+        'paid_at' => 'datetime',
+        'settled_at' => 'datetime',
         'is_ai_generated' => 'boolean',
     ];
-
-    // ─── Boot ─────────────────────────────────────
 
     protected static function boot(): void
     {
@@ -70,18 +91,13 @@ class Order extends Model
 
         static::creating(function (Order $order) {
             if (empty($order->order_number)) {
-                // Example: NX-20260505-ABC12D
+                // Example: NX-20261205-ABC12D
                 $order->order_number = 'NX-'.date('Ymd').'-'.strtoupper(Str::random(6));
             }
         });
     }
 
     // ─── Relationships ────────────────────────────
-
-    public function merchant(): BelongsTo
-    {
-        return $this->belongsTo(Merchant::class);
-    }
 
     public function contact(): BelongsTo
     {
@@ -103,22 +119,37 @@ class Order extends Model
         return $this->hasMany(OrderEvent::class)->latest();
     }
 
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    public function courier(): BelongsTo
+    {
+        return $this->belongsTo(Courier::class)->withTrashed();
+    }
+
+    public function settlement(): BelongsTo
+    {
+        return $this->belongsTo(CourierSettlement::class, 'courier_settlement_id');
+    }
+
     public function coupon(): BelongsTo
     {
         return $this->belongsTo(Coupon::class);
     }
 
-    public function invoice()
+    public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);
     }
 
-    public function returns()
+    public function returns(): HasMany
     {
         return $this->hasMany(OrderReturn::class);
     }
 
-    public function csatSurvey()
+    public function csatSurvey(): HasOne
     {
         return $this->hasOne(CsatSurvey::class);
     }
@@ -127,7 +158,7 @@ class Order extends Model
 
     public function scopePending($query)
     {
-        return $query->whereIn('fulfillment_status', ['draft', 'confirmed', 'processing']);
+        return $query->whereIn('fulfillment_status', ['draft', 'confirmed']);
     }
 
     public function scopeInTransit($query)
@@ -140,11 +171,20 @@ class Order extends Model
         return $query->where('fulfillment_status', 'delivered');
     }
 
+    /** Orders that count as sales: confirmed or later, not cancelled or returned. */
+    public function scopeCountable($query)
+    {
+        return $query->whereIn('fulfillment_status', ['confirmed', 'dispatched', 'in_transit', 'out_for_delivery', 'delivered']);
+    }
+
+    /** Delivered cash-on-delivery orders whose money the courier still owes the merchant. */
     public function scopeCodPending($query)
     {
         return $query->where('payment_method', 'cod')
-            ->where('payment_status', 'pending')
-            ->where('fulfillment_status', 'delivered');
+            ->where('fulfillment_status', 'delivered')
+            ->where('payment_status', 'collected')
+            ->whereNotNull('courier_id')
+            ->whereNull('courier_settlement_id');
     }
 
     // ─── Helpers ──────────────────────────────────
@@ -158,23 +198,23 @@ class Order extends Model
         ])->filter()->implode(', ');
     }
 
-    public function calculateTotal(): void
+    public function status(): OrderStatus
     {
-        $subtotal = collect($this->items ?? [])->sum(fn ($item) => ($item['qty'] ?? 1) * ($item['price'] ?? 0));
-        $this->subtotal = $subtotal;
+        return OrderStatus::tryFrom((string) $this->fulfillment_status) ?? OrderStatus::Draft;
+    }
 
-        // Apply discount
-        $discounted = $subtotal - ($this->discount_amount ?? 0);
-
-        // Apply tax
-        $taxRate = $this->tax_rate ?? 0;
-        $this->tax_amount = round($discounted * ($taxRate / 100), 2);
-
-        $this->total = $discounted + $this->tax_amount + ($this->shipping_cost ?? 0);
+    public function stockState(): StockState
+    {
+        return StockState::tryFrom((string) $this->stock_state) ?? StockState::None;
     }
 
     public function canBeDispatched(): bool
     {
-        return in_array($this->fulfillment_status, ['confirmed', 'processing']);
+        return $this->status()->canTransitionTo(OrderStatus::Dispatched);
+    }
+
+    public function trackingLink(): ?string
+    {
+        return $this->courier?->trackingLink($this->tracking_number);
     }
 }

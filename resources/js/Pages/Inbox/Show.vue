@@ -132,83 +132,9 @@
             <h3 class="text-sm font-semibold text-nexus-200 flex items-center gap-2"><span>📦</span> {{ $t('chat.orderDetails') }}</h3>
             <button @click="showOrderPanel = false" class="text-nexus-600 hover:text-nexus-300 transition-colors"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
           </div>
-          <form @submit.prevent="submitOrder" novalidate class="flex-1 overflow-y-auto p-5 space-y-4">
-            <div>
-              <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.customerName') }} *</label>
-              <input v-model="orderForm.customer_name" type="text" :class="['input-premium', orderForm.errors.customer_name ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-              <div v-if="orderForm.errors.customer_name" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.customer_name }}</div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.phone') }} *</label>
-              <input v-model="orderForm.customer_phone" type="tel" oninput="this.value = this.value.replace(/[^0-9\s\+\-\(\)]/g, '')" :class="['input-premium', orderForm.errors.customer_phone ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-              <div v-if="orderForm.errors.customer_phone" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.customer_phone }}</div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.city') }} *</label>
-                <CitySelect v-model="orderForm.shipping_city" :input-class="['input-premium', orderForm.errors.shipping_city ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-                <div v-if="orderForm.errors.shipping_city" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.shipping_city }}</div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.neighborhood') }}</label>
-                <input v-model="orderForm.shipping_neighborhood" type="text" :class="['input-premium', orderForm.errors.shipping_neighborhood ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-                <div v-if="orderForm.errors.shipping_neighborhood" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.shipping_neighborhood }}</div>
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.address') }} *</label>
-              <input v-model="orderForm.shipping_street" type="text" :class="['input-premium', orderForm.errors.shipping_street ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-              <div v-if="orderForm.errors.shipping_street" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.shipping_street }}</div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.shippingNotes') }}</label>
-              <textarea v-model="orderForm.shipping_notes" rows="2" :placeholder="$t('chat.shippingPlaceholder')" :class="['input-premium py-2 text-sm resize-none', orderForm.errors.shipping_notes ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']"></textarea>
-              <div v-if="orderForm.errors.shipping_notes" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.shipping_notes }}</div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.payment') }} *</label>
-                <select v-model="orderForm.payment_method" :class="['input-premium cursor-pointer', orderForm.errors.payment_method ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']">
-                  <option value="cod">{{ $t('chat.cashOnDelivery') }}</option>
-                  <option value="bank_transfer">{{ $t('chat.bankTransfer') }}</option>
-                  <option value="online">{{ $t('chat.onlinePayment') }}</option>
-                </select>
-                <div v-if="orderForm.errors.payment_method" class="text-accent-rose text-[10px] mt-1">{{ orderForm.errors.payment_method }}</div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.product') }} *</label>
-                <select v-if="products.length" v-model="selectedProductId" @change="onProductSelect" :class="['input-premium cursor-pointer', itemErrors.name ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']">
-                  <option value="">{{ $t('chat.customProduct') }}</option>
-                  <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} (€{{ Number(p.price).toFixed(2) }}) — {{ p.stock }} {{ $t('chat.inStock') }}</option>
-                </select>
-                <input v-if="!products.length || selectedProductId === ''" v-model="itemName" type="text" :placeholder="$t('chat.productName')" :class="['input-premium', itemErrors.name ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '', products.length ? 'mt-2' : '']" />
-                <div v-if="itemErrors.name" class="text-accent-rose text-[10px] mt-1 leading-tight">{{ itemErrors.name }}</div>
-              </div>
-            </div>
-            <div class="grid grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.qty') }} *</label>
-                <input v-model.number="itemQty" type="number" min="1" :class="['input-premium', itemErrors.qty ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-                <div v-if="itemErrors.qty" class="text-accent-rose text-[10px] mt-1 leading-tight">{{ itemErrors.qty }}</div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.price') }} *</label>
-                <input v-model.number="itemPrice" type="number" min="0.01" step="0.01" :class="['input-premium', itemErrors.price ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-                <div v-if="itemErrors.price" class="text-accent-rose text-[10px] mt-1 leading-tight">{{ itemErrors.price }}</div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('chat.shipping') }}</label>
-                <input v-model.number="orderForm.shipping_cost" type="number" min="0" step="0.01" :class="['input-premium', orderForm.errors.shipping_cost ? 'border-accent-rose/50 focus:border-accent-rose animate-shake' : '']" />
-                <div v-if="orderForm.errors.shipping_cost" class="text-accent-rose text-[10px] mt-1 leading-tight">{{ orderForm.errors.shipping_cost }}</div>
-              </div>
-            </div>
-            <div class="pt-3 border-t border-white/[0.04]">
-              <div class="flex justify-between text-sm mb-4"><span class="text-nexus-500">{{ $t('chat.total') }}</span><span class="font-bold text-xl text-gradient">€{{ ((itemQty * itemPrice) + (orderForm.shipping_cost || 0)).toFixed(2) }}</span></div>
-              <button type="submit" :disabled="orderForm.processing" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-accent-emerald to-accent-cyan text-white text-sm font-semibold transition-all hover:shadow-lg hover:shadow-accent-emerald/20 disabled:opacity-50">
-                {{ orderForm.processing ? $t('common.processing') || '...' : $t('chat.confirmOrder') }}
-              </button>
-            </div>
-          </form>
+          <div class="flex-1 overflow-y-auto p-5">
+            <OrderEditor :key="editorKey" :catalog="products" :initial="orderInitial" action="/orders" :extra="{ conversation_id: conversation.id, contact_id: conversation.contact?.id || null }" :coupons-enabled="couponsEnabled" @done="showOrderPanel = false" />
+          </div>
         </div>
       </Transition>
       <!-- Delete Confirm Modal -->
@@ -252,12 +178,12 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
-import CitySelect from '@/Components/CitySelect.vue';
+import OrderEditor from '@/Components/OrderEditor.vue';
 import { requestJson } from '@/lib/http';
 
 const props = defineProps({
@@ -265,6 +191,7 @@ const props = defineProps({
   messages: { type: Object, default: () => ({ data: [] }) },
   orders: { type: Array, default: () => [] },
   products: { type: Array, default: () => [] },
+  couponsEnabled: { type: Boolean, default: false },
   templates: { type: Array, default: () => [] },
   scheduledMessages: { type: Array, default: () => [] },
 });
@@ -314,72 +241,42 @@ const showScheduleModal = ref(false);
 const showTemplates = ref(false);
 const filteredTemplates = ref([]);
 const selectedTemplateIdx = ref(0);
-const selectedProductId = ref('');
 const scheduleForm = reactive({ body: '', scheduled_at: '' });
-const itemName = ref('');
-const itemQty = ref(1);
-const itemPrice = ref(0);
 
-const orderForm = useForm({
-  customer_name: props.conversation.contact?.name || '',
-  customer_phone: props.conversation.contact?.phone || '',
-  shipping_city: props.conversation.contact?.city || '',
-  shipping_neighborhood: '',
-  shipping_street: '',
-  shipping_notes: '',
-  shipping_cost: 3.00,
-  payment_method: 'cod',
-  contact_id: props.conversation.contact?.id,
-  conversation_id: props.conversation.id,
-  items: [],
-});
-
-const itemErrors = computed(() => {
-  return {
-    name: orderForm.errors['items.0.name'] || orderForm.errors?.items?.[0]?.name,
-    qty: orderForm.errors['items.0.qty'] || orderForm.errors?.items?.[0]?.qty,
-    price: orderForm.errors['items.0.price'] || orderForm.errors?.items?.[0]?.price,
-  };
-});
+const editorKey = ref(0);
+const orderInitial = ref({});
 
 const sortedMessages = computed(() => [...(props.messages?.data || [])].reverse());
 
+function contactDefaults() {
+  const c = props.conversation.contact || {};
+  return { customer_name: c.name || '', customer_phone: c.phone || '', shipping_city: c.city || '', payment_method: 'cod', shipping_cost: 0 };
+}
+
 function openManualOrder() {
-  orderForm.reset();
-  orderForm.customer_name = props.conversation.contact?.name || '';
-  orderForm.customer_phone = props.conversation.contact?.phone || '';
-  orderForm.shipping_city = props.conversation.contact?.city || '';
-  orderForm.shipping_neighborhood = '';
-  orderForm.shipping_street = '';
-  orderForm.shipping_notes = '';
-  orderForm.payment_method = 'cod';
-  selectedProductId.value = '';
-  itemName.value = '';
-  itemQty.value = 1;
-  itemPrice.value = '';
+  orderInitial.value = contactDefaults();
+  editorKey.value++;
   showOrderPanel.value = true;
 }
 
+// Prefill from the latest AI extraction. Staff check every field before saving.
 function openSmartOrder() {
-  openManualOrder(); // reset first
-  
-  if (!props.messages || !props.messages.data.length) {
-    showOrderPanel.value = true;
-    return;
+  const initial = contactDefaults();
+  const latest = (props.messages?.data || []).find((m) => m.ai_extraction);
+  if (latest) {
+    const ai = latest.ai_extraction;
+    if (ai.customer_name) initial.customer_name = ai.customer_name;
+    if (ai.phone_number) initial.customer_phone = ai.phone_number;
+    if (ai.city) initial.shipping_city = ai.city;
+    if (ai.street_address) initial.shipping_street = ai.street_address;
+    const intent = typeof ai.product_intent === 'string' && ai.product_intent !== 'Unknown Product' ? ai.product_intent.toLowerCase() : '';
+    const match = intent ? props.products.find((p) => p.name.toLowerCase().includes(intent) || intent.includes(p.name.toLowerCase())) : null;
+    initial.items = [match
+      ? { product_id: match.id, qty: ai.quantity || 1, price: match.price }
+      : { name: ai.product_intent && ai.product_intent !== 'Unknown Product' ? ai.product_intent : '', qty: ai.quantity || 1, price: '' }];
   }
-  
-  const latestExtractedMsg = props.messages.data.find(m => m.ai_extraction);
-  if (latestExtractedMsg) {
-    const ai = latestExtractedMsg.ai_extraction;
-    if (ai.customer_name) orderForm.customer_name = ai.customer_name;
-    if (ai.phone_number) orderForm.customer_phone = ai.phone_number;
-    if (ai.city) orderForm.shipping_city = ai.city;
-    if (ai.street_address) orderForm.shipping_street = ai.street_address;
-    if (ai.product_intent && typeof ai.product_intent === 'string' && ai.product_intent !== 'Unknown Product') {
-      itemName.value = ai.product_intent;
-    }
-    if (ai.quantity) itemQty.value = ai.quantity;
-  }
+  orderInitial.value = initial;
+  editorKey.value++;
   showOrderPanel.value = true;
 }
 
@@ -394,26 +291,6 @@ function sendReply() {
     preserveScroll: true,
     onSuccess: () => { replyText.value = ''; clearReplyImage(); nextTick(() => scrollToBottom()); },
   });
-}
-
-function onProductSelect() {
-  if (selectedProductId.value) {
-    const product = props.products.find(p => p.id === selectedProductId.value);
-    if (product) {
-      itemName.value = product.name;
-      itemPrice.value = product.price;
-    }
-  } else {
-    itemName.value = '';
-    itemPrice.value = '';
-  }
-}
-
-function submitOrder() {
-  const item = { name: itemName.value || 'Product', qty: itemQty.value, price: itemPrice.value };
-  if (selectedProductId.value) item.product_id = selectedProductId.value;
-  orderForm.items = [item];
-  orderForm.post('/orders', { onSuccess: () => { showOrderPanel.value = false; } });
 }
 
 function confirmDelete() {

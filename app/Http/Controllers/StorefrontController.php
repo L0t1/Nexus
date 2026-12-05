@@ -20,10 +20,17 @@ class StorefrontController extends Controller
             ->firstOrFail();
 
         $products = Product::where('merchant_id', $merchant->id)
-            ->where('is_active', true)
-            ->where('stock', '>', 0)
+            ->sellable()
             ->orderBy('name')
-            ->get(['id', 'name', 'description', 'price', 'image_path', 'stock']);
+            ->get(['id', 'name', 'description', 'price', 'image_path', 'stock', 'reserved', 'track_stock'])
+            ->map(fn (Product $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'description' => $p->description,
+                'price' => $p->price,
+                'image_url' => $p->image_url,
+                'stock' => $p->track_stock ? $p->available : null,
+            ]);
 
         return Inertia::render('Storefront/Show', [
             'merchant' => [

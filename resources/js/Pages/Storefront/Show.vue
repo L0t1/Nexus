@@ -30,7 +30,7 @@
           <div class="aspect-square bg-gradient-to-br from-gray-800 to-gray-900 relative overflow-hidden">
             <img v-if="p.image_url" :src="p.image_url" :alt="p.name" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
             <div v-else class="w-full h-full flex items-center justify-center text-4xl text-gray-700">📦</div>
-            <div v-if="p.stock <= 5" class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-red-500/90 text-white text-[10px] font-bold uppercase">Low Stock</div>
+            <div v-if="p.stock !== null && p.stock <= 5" class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-red-500/90 text-white text-[10px] font-bold uppercase">Low Stock</div>
           </div>
           <div class="p-5">
             <h3 class="text-base font-semibold text-white group-hover:text-cyan-300 transition-colors">{{ p.name }}</h3>

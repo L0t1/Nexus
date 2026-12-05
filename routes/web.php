@@ -11,6 +11,7 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CouponController;
 use App\Http\Controllers\CsatController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\InboxController;
@@ -136,6 +137,16 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
         Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
         Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
         Route::post('/orders/{order}/dispatch', [OrderController::class, 'dispatch'])->name('orders.dispatch');
+        Route::put('/orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+    });
+
+    // Delivery: couriers and cash-on-delivery reconciliation
+    Route::middleware('feature:couriers')->group(function () {
+        Route::get('/delivery', [DeliveryController::class, 'index'])->name('delivery.index');
+        Route::post('/couriers', [DeliveryController::class, 'storeCourier'])->name('couriers.store');
+        Route::put('/couriers/{courier}', [DeliveryController::class, 'updateCourier'])->name('couriers.update');
+        Route::delete('/couriers/{courier}', [DeliveryController::class, 'destroyCourier'])->name('couriers.destroy');
+        Route::post('/settlements', [DeliveryController::class, 'storeSettlement'])->middleware('feature:cod_reconciliation')->name('settlements.store');
     });
 
     // Contacts
@@ -150,6 +161,8 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
         Route::post('/products', [ProductController::class, 'store'])->name('products.store');
         Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+        Route::post('/products/{product}/stock', [ProductController::class, 'adjustStock'])->name('products.stock');
+        Route::get('/products/{product}/movements', [ProductController::class, 'movements'])->name('products.movements');
     });
 
     // Analytics

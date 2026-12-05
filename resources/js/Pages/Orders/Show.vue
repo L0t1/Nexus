@@ -33,23 +33,24 @@
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.182 15.182a4.5 4.5 0 01-6.364 0M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             {{ $t('orderDetail.csat') }}
           </button>
-          <button @click="showReturnModal = true" class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 text-accent-rose hover:bg-accent-rose/10">
+          <button v-if="order.fulfillment_status === 'draft' && catalog.length" @click="showEditModal = true" class="btn-secondary text-xs py-1.5 px-3">{{ $t('orderShow.editDraft') }}</button>
+          <button v-if="order.fulfillment_status === 'delivered'" @click="showReturnModal = true" class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 text-accent-rose hover:bg-accent-rose/10">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
             {{ $t('orderDetail.return') }}
           </button>
-          <button v-if="$page.props.auth?.user?.roles?.includes('admin')" @click="showDeleteModal = true" class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 text-red-500 hover:text-red-400 hover:bg-red-500/10 border-red-500/20">
+          <button v-if="$page.props.auth?.user?.roles?.includes('admin') && ['draft', 'cancelled', 'returned'].includes(order.fulfillment_status)" @click="showDeleteModal = true" class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 text-red-500 hover:text-red-400 hover:bg-red-500/10 border-red-500/20">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
             {{ $t('orderDetail.delete') }}
           </button>
           <StatusBadge :status="order.fulfillment_status" />
-          <div :class="['relative', showStatusMenu ? 'z-50' : '']">
-            <button @click="showStatusMenu = !showStatusMenu" class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5">
+          <div v-if="transitions.length" :class="['relative', showStatusMenu ? 'z-50' : '']">
+            <button @click="showStatusMenu = !showStatusMenu" :aria-expanded="showStatusMenu" aria-haspopup="menu" class="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5">
               {{ $t('orderDetail.changeStatus') }} <svg class="w-3.5 h-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
             </button>
             <div v-if="showStatusMenu" @click="showStatusMenu = false" class="fixed inset-0 z-40"></div>
             <Transition enter-active-class="transition ease-out duration-200" enter-from-class="opacity-0 scale-95" enter-to-class="opacity-100 scale-100" leave-active-class="transition ease-in duration-150" leave-from-class="opacity-100" leave-to-class="opacity-0 scale-95">
-              <div v-if="showStatusMenu" class="absolute right-0 top-full mt-2 w-48 glass-strong rounded-xl overflow-hidden shadow-2xl z-50 py-1 border border-white/10">
-                <button v-for="s in statusOptions" :key="s" @click="updateStatus(s)" class="w-full text-left px-4 py-2 text-xs hover:bg-white/5 text-nexus-200 capitalize transition-colors">{{ s.replace('_', ' ') }}</button>
+              <div v-if="showStatusMenu" role="menu" class="absolute right-0 top-full mt-2 w-52 glass-strong rounded-xl overflow-hidden shadow-2xl z-50 py-1 border border-white/10">
+                <button v-for="s in transitions" :key="s" role="menuitem" @click="chooseStatus(s)" class="w-full text-left px-4 py-2 text-xs hover:bg-white/5 text-nexus-200 transition-colors">{{ $t('orderShow.markAs', { status: $t('statuses.' + s) }) }}</button>
               </div>
             </Transition>
           </div>
@@ -63,17 +64,23 @@
           <div class="glass-glow rounded-2xl overflow-hidden">
             <div class="px-6 py-4 border-b border-white/[0.04]"><h3 class="text-sm font-semibold text-nexus-200">{{ $t('orderDetail.items') }}</h3></div>
             <div class="p-6">
-              <div v-for="item in (order.items || [])" :key="item.name" class="flex items-center justify-between py-2.5">
-                <div>
-                  <div class="text-sm font-medium text-nexus-200">{{ item.name }}</div>
-                  <div class="text-xs text-nexus-600">{{ $t('orderDetail.qty') }}: {{ item.qty || 1 }}</div>
+              <div v-for="item in lineItems" :key="item.key" class="flex items-center justify-between py-2.5 gap-4">
+                <div class="min-w-0">
+                  <div class="text-sm font-medium text-nexus-200">{{ item.name }}<span v-if="item.variant" class="text-nexus-500"> · {{ item.variant }}</span></div>
+                  <div class="text-xs text-nexus-600">{{ item.qty }} × {{ money(item.price) }}<span v-if="item.sku"> · {{ item.sku }}</span></div>
                 </div>
-                <div class="text-sm font-semibold text-nexus-300">€{{ ((item.qty || 1) * (item.price || 0)).toFixed(2) }}</div>
+                <div class="text-sm font-semibold text-nexus-300 shrink-0">{{ money(item.qty * item.price) }}</div>
               </div>
               <div class="border-t border-white/[0.04] mt-3 pt-3 space-y-1.5">
-                <div class="flex justify-between text-xs text-nexus-500"><span>{{ $t('orderDetail.subtotal') }}</span><span>€{{ Number(order.subtotal || 0).toFixed(2) }}</span></div>
-                <div class="flex justify-between text-xs text-nexus-500"><span>{{ $t('orderDetail.shipping') }}</span><span>€{{ Number(order.shipping_cost || 0).toFixed(2) }}</span></div>
-                <div class="flex justify-between text-base font-bold text-nexus-100 pt-1"><span>{{ $t('orderDetail.total') }}</span><span class="text-gradient">€{{ Number(order.total || 0).toFixed(2) }}</span></div>
+                <div class="flex justify-between text-xs text-nexus-500"><span>{{ $t('orderDetail.subtotal') }}</span><span>{{ money(order.subtotal) }}</span></div>
+                <div v-if="Number(order.discount_amount) > 0" class="flex justify-between text-xs text-accent-emerald"><span>{{ $t('orderShow.discount') }}</span><span>−{{ money(order.discount_amount) }}</span></div>
+                <div v-if="Number(order.tax_amount) > 0" class="flex justify-between text-xs text-nexus-500"><span>{{ $t('orderShow.tax', { rate: Number(order.tax_rate) }) }}</span><span>{{ money(order.tax_amount) }}</span></div>
+                <div class="flex justify-between text-xs text-nexus-500"><span>{{ $t('orderDetail.shipping') }}</span><span>{{ money(order.shipping_cost) }}</span></div>
+                <div class="flex justify-between text-base font-bold text-nexus-100 pt-1"><span>{{ $t('orderDetail.total') }}</span><span class="text-gradient">{{ money(order.total) }}</span></div>
+              </div>
+              <p v-if="order.fulfillment_status === 'draft'" class="mt-4 text-xs text-accent-amber">{{ $t('orderShow.draftNote') }}</p>
+              <div v-if="order.fulfillment_status === 'draft'" class="mt-3 flex gap-2">
+                <button @click="updateStatus('confirmed')" class="btn-primary text-xs py-1.5 px-3">{{ $t('orderShow.confirmNow') }}</button>
               </div>
             </div>
           </div>
@@ -184,9 +191,18 @@
                   </div>
                 </div>
 
-                <div v-if="order.tracking_number" class="mt-3 pt-3 border-t border-white/[0.04]">
-                  <div class="text-[10px] text-nexus-600 uppercase tracking-wider mb-1">{{ $t('orderDetail.tracking') }}</div>
-                  <div class="text-xs font-mono text-accent-cyan">{{ order.tracking_number }}</div>
+                <div v-if="order.courier || order.tracking_number" class="mt-3 pt-3 border-t border-white/[0.04] space-y-2">
+                  <div v-if="order.courier">
+                    <div class="text-[10px] text-nexus-600 uppercase tracking-wider mb-1">{{ $t('orderShow.courier') }}</div>
+                    <div class="text-sm text-nexus-200">{{ order.courier.name }}<span v-if="order.courier_fee" class="text-nexus-500"> · {{ $t('orderShow.fee', { amount: money(order.courier_fee) }) }}</span></div>
+                  </div>
+                  <div v-if="order.tracking_number">
+                    <div class="text-[10px] text-nexus-600 uppercase tracking-wider mb-1">{{ $t('orderDetail.tracking') }}</div>
+                    <a v-if="trackingLink" :href="trackingLink" target="_blank" rel="noopener noreferrer" class="text-xs font-mono text-accent-cyan underline">{{ order.tracking_number }}</a>
+                    <div v-else class="text-xs font-mono text-accent-cyan">{{ order.tracking_number }}</div>
+                  </div>
+                  <div v-if="order.settlement" class="text-xs text-accent-emerald">{{ $t('orderShow.settled', { date: formatDate(order.settlement.settled_on) }) }}</div>
+                  <div v-else-if="order.payment_method === 'cod' && order.payment_status === 'collected' && order.courier" class="text-xs text-accent-amber">{{ $t('orderShow.courierOwes') }}</div>
                 </div>
               </div>
             </div>
@@ -271,6 +287,68 @@
           </div>
         </div>
       </Transition>
+
+      <!-- Dispatch modal -->
+      <div v-if="showDispatchModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="dispatch-title" @keydown.esc="showDispatchModal = false">
+        <div @click="showDispatchModal = false" class="absolute inset-0 bg-black/60" aria-hidden="true"></div>
+        <form @submit.prevent="submitDispatch" class="relative glass-strong rounded-2xl p-6 w-full max-w-md border border-white/10 shadow-2xl space-y-4">
+          <h3 id="dispatch-title" class="text-base font-bold text-nexus-100">{{ $t('orderShow.dispatchTitle') }}</h3>
+          <div>
+            <label for="dispatch-courier" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('orderShow.courier') }}</label>
+            <select id="dispatch-courier" v-model="dispatchForm.courier_id" @change="onCourier" class="input-premium">
+              <option value="">{{ $t('orderShow.noCourier') }}</option>
+              <option v-for="c in couriers" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <p v-if="!couriers.length" class="text-[11px] text-nexus-500 mt-1">{{ $t('orderShow.addCouriersHint') }}</p>
+            <p v-if="dispatchForm.errors.courier_id" class="text-[11px] text-accent-rose mt-1">{{ dispatchForm.errors.courier_id }}</p>
+          </div>
+          <div>
+            <label for="dispatch-tracking" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('orderDetail.tracking') }}</label>
+            <input id="dispatch-tracking" v-model="dispatchForm.tracking_number" type="text" class="input-premium" autocomplete="off" />
+          </div>
+          <div v-if="dispatchForm.courier_id">
+            <label for="dispatch-fee" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('orderShow.courierFee') }}</label>
+            <input id="dispatch-fee" v-model="dispatchForm.courier_fee" type="number" min="0" step="0.01" class="input-premium" />
+          </div>
+          <p class="text-[11px] text-nexus-500">{{ $t('orderShow.dispatchNote') }}</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" @click="showDispatchModal = false" class="btn-secondary text-sm">{{ $t('common.cancel') }}</button>
+            <button type="submit" :disabled="dispatchForm.processing" class="btn-primary text-sm">{{ $t('orderShow.markDispatched') }}</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Cancel / return modal -->
+      <div v-if="closeAction" class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="close-title" @keydown.esc="closeAction = null">
+        <div @click="closeAction = null" class="absolute inset-0 bg-black/60" aria-hidden="true"></div>
+        <form @submit.prevent="submitClose" class="relative glass-strong rounded-2xl p-6 w-full max-w-md border border-white/10 shadow-2xl space-y-4">
+          <h3 id="close-title" class="text-base font-bold text-nexus-100">{{ closeAction === 'cancelled' ? $t('orderShow.cancelTitle') : $t('orderShow.returnTitle') }}</h3>
+          <p class="text-sm text-nexus-400">{{ closeAction === 'cancelled' ? $t('orderShow.cancelBody') : $t('orderShow.returnBody') }}</p>
+          <label v-if="closeAction === 'returned'" class="flex items-center gap-2 text-sm text-nexus-300">
+            <input v-model="closeForm.restock" type="checkbox" class="rounded" /> {{ $t('orderShow.restock') }}
+          </label>
+          <div>
+            <label for="close-reason" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('orderShow.reason') }}</label>
+            <input id="close-reason" v-model="closeForm.reason" type="text" maxlength="500" class="input-premium" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" @click="closeAction = null" class="btn-secondary text-sm">{{ $t('common.back') }}</button>
+            <button type="submit" :disabled="closeForm.processing" class="btn-primary text-sm">{{ $t('orderShow.markAs', { status: $t('statuses.' + closeAction) }) }}</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Edit draft -->
+      <div v-if="showEditModal" @click="showEditModal = false" class="fixed inset-0 bg-black/60 z-40" aria-hidden="true"></div>
+      <div v-if="showEditModal" role="dialog" aria-modal="true" aria-labelledby="edit-draft-title" class="fixed inset-y-0 right-0 w-full sm:w-[28rem] z-50 glass-strong border-l border-white/[0.04] flex flex-col shadow-2xl" @keydown.esc="showEditModal = false">
+        <div class="px-5 py-3.5 border-b border-white/[0.04] flex items-center justify-between">
+          <h3 id="edit-draft-title" class="text-sm font-semibold text-nexus-200">{{ $t('orderShow.editDraft') }}</h3>
+          <button @click="showEditModal = false" class="text-nexus-600 hover:text-nexus-300" :aria-label="$t('common.close')"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-5">
+          <OrderEditor :catalog="catalog" :initial="draftInitial" :action="`/orders/${order.id}`" method="put" :coupons-enabled="couponsEnabled" @done="showEditModal = false" />
+        </div>
+      </div>
     </div>
   </AuthenticatedLayout>
 </template>
@@ -281,10 +359,69 @@ import { router, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
+import OrderEditor from '@/Components/OrderEditor.vue';
+import { formatMoney } from '@/lib/money.js';
 
-const props = defineProps({ order: { type: Object, required: true } });
+const props = defineProps({
+  order: { type: Object, required: true },
+  trackingLink: { type: String, default: null },
+  transitions: { type: Array, default: () => [] },
+  couriers: { type: Array, default: () => [] },
+  catalog: { type: Array, default: () => [] },
+  couponsEnabled: { type: Boolean, default: false },
+});
 
-const statusOptions = ['confirmed', 'processing', 'dispatched', 'in_transit', 'delivered', 'returned', 'cancelled'];
+const money = (v) => formatMoney(v, props.order.currency || 'EUR');
+
+const lineItems = computed(() => {
+  const rows = props.order.order_items || [];
+  if (rows.length) {
+    return rows.map((r) => ({ key: r.id, name: r.name, variant: r.variant_name, sku: r.sku, qty: r.quantity, price: Number(r.unit_price) }));
+  }
+  return (props.order.items || []).map((r, i) => ({ key: i, name: r.name, variant: null, sku: r.sku, qty: r.qty || 1, price: Number(r.price || 0) }));
+});
+
+const draftInitial = computed(() => ({
+  ...props.order,
+  items: (props.order.order_items || []).map((r) => ({ product_id: r.product_id, variant_id: r.product_variant_id, name: r.name, qty: r.quantity, price: r.unit_price })),
+  coupon_code: '',
+}));
+
+const showEditModal = ref(false);
+const showDispatchModal = ref(false);
+const dispatchForm = useForm({ courier_id: '', tracking_number: '', courier_fee: '' });
+const closeAction = ref(null);
+const closeForm = useForm({ fulfillment_status: '', restock: true, reason: '' });
+
+function chooseStatus(status) {
+  showStatusMenu.value = false;
+  if (status === 'dispatched') {
+    dispatchForm.reset();
+    dispatchForm.clearErrors();
+    showDispatchModal.value = true;
+  } else if (status === 'cancelled' || status === 'returned') {
+    closeForm.reset();
+    closeAction.value = status;
+  } else {
+    updateStatus(status);
+  }
+}
+
+function onCourier() {
+  const c = props.couriers.find((x) => x.id === dispatchForm.courier_id);
+  dispatchForm.courier_fee = c?.fee_per_parcel ?? '';
+}
+
+function submitDispatch() {
+  dispatchForm
+    .transform((d) => ({ courier_id: d.courier_id || null, tracking_number: d.tracking_number || null, courier_fee: d.courier_fee === '' ? null : d.courier_fee }))
+    .post(`/orders/${props.order.id}/dispatch`, { preserveScroll: true, onSuccess: () => { showDispatchModal.value = false; } });
+}
+
+function submitClose() {
+  closeForm.fulfillment_status = closeAction.value;
+  closeForm.patch(`/orders/${props.order.id}/status`, { preserveScroll: true, onSuccess: () => { closeAction.value = null; } });
+}
 const showStatusMenu = ref(false);
 const showPaymentMenu = ref(false);
 const showDeleteModal = ref(false);
@@ -322,14 +459,14 @@ function eventDotClass(event) {
 function copyShippingInfo() {
   const o = props.order;
   const address = [o.shipping_street, o.shipping_neighborhood, o.shipping_city].filter(Boolean).join(', ');
-  const items = (o.items || []).map(i => `${i.qty}x ${i.name}`).join(', ');
+  const items = lineItems.value.map(i => `${i.qty}x ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join(', ');
   
   const text = `*Order: ${o.order_number}*
 *Name:* ${o.customer_name}
 *Phone:* ${o.customer_phone}
 *Address:* ${address}
 *Items:* ${items}
-*Total:* €${Number(o.total || 0).toFixed(2)}
+*Total:* ${money(o.total)}${o.payment_method === 'cod' ? ' (cash on delivery)' : ''}
 *Notes:* ${o.shipping_notes || 'None'}`;
 
   navigator.clipboard.writeText(text);
@@ -345,7 +482,7 @@ function confirmDelete() {
 function updateStatus(status) {
   if (!status) return;
   showStatusMenu.value = false;
-  router.patch(`/orders/${props.order.id}/status`, { fulfillment_status: status }, { preserveState: true });
+  router.patch(`/orders/${props.order.id}/status`, { fulfillment_status: status }, { preserveScroll: true });
 }
 
 function updatePaymentStatus(status) {

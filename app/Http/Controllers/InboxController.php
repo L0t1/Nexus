@@ -66,10 +66,7 @@ class InboxController extends Controller
             ->get();
 
         // Pass available products so the order form can offer product selection
-        $products = $request->user()->merchant->products()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name', 'price', 'stock', 'sku']);
+        $products = OrderController::catalogFor($request->user()->merchant);
 
         // Quick reply templates
         $templates = $request->user()->merchant->replyTemplates()
@@ -88,6 +85,7 @@ class InboxController extends Controller
             'messages' => $messages,
             'orders' => $orders,
             'products' => $products,
+            'couponsEnabled' => $request->user()->merchant->hasFeature('coupons'),
             'templates' => $templates,
             'scheduledMessages' => $scheduledMessages,
         ]);

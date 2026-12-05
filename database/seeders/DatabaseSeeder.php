@@ -7,6 +7,7 @@ use App\Models\AutoTagRule;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Coupon;
+use App\Models\Courier;
 use App\Models\CsatSurvey;
 use App\Models\DemandForecast;
 use App\Models\FollowUpSequence;
@@ -107,9 +108,18 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Crossbody Bag', 'sku' => 'BAG-CRS', 'price' => 29.00, 'stock' => 3, 'is_active' => true, 'description' => 'Compact crossbody bag in vegan leather. Ideal for daily essentials.'],
         ];
 
+        $productIds = [];
         foreach ($dbProducts as $p) {
-            Product::create(array_merge($p, ['merchant_id' => $merchant->id]));
+            $productIds[$p['name']] = Product::create(array_merge($p, ['merchant_id' => $merchant->id]))->id;
         }
+
+        // ── Couriers ──────────────────────────────────────
+        $courier = Courier::create([
+            'merchant_id' => $merchant->id,
+            'name' => 'Demo Express',
+            'phone' => '+383 44 000 000',
+            'fee_per_parcel' => 2.50,
+        ]);
 
         // ── Contacts ──────────────────────────────────────
         $contacts = [];
@@ -228,6 +238,25 @@ class DatabaseSeeder extends Seeder
                 'updated_at' => now()->subDays(max(0, $daysAgo - 1)),
             ]);
             $orders[] = $order;
+
+            $order->orderItems()->create([
+                'product_id' => $productIds[$od['item']['name']] ?? null,
+                'name' => $od['item']['name'],
+                'quantity' => $od['item']['qty'],
+                'unit_price' => $od['item']['price'],
+                'line_total' => $subtotal,
+            ]);
+            $shipped = in_array($od['status'], ['dispatched', 'in_transit', 'delivered', 'returned']);
+            $order->forceFill([
+                'source' => 'inbox',
+                // Demo stock was never reserved, so treat these like orders from before reservations.
+                'stock_state' => $od['status'] === 'returned' ? 'released' : 'none',
+                'confirmed_at' => $od['status'] === 'draft' ? null : $order->created_at,
+                'courier_id' => $shipped ? $courier->id : null,
+                'courier_provider' => $shipped ? $courier->name : null,
+                'courier_fee' => $shipped ? 2.50 : null,
+                'paid_at' => $od['status'] === 'delivered' ? $order->delivered_at : null,
+            ])->save();
 
             // Audit events
             OrderEvent::log($order, 'created', 'Order created by '.($j % 2 === 0 ? $admin->name : $agent->name).'.', [], $j % 2 === 0 ? $admin->id : $agent->id);

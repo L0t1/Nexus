@@ -42,7 +42,7 @@ class EntitlementsTest extends TestCase
         [$owner, $merchant] = $this->merchantWithOwner('starter');
 
         foreach (range(1, 2) as $i) {
-            Order::withoutGlobalScopes()->create(['merchant_id' => $merchant->id, 'customer_name' => "C{$i}", 'customer_phone' => '+38344000000']);
+            Order::withoutGlobalScopes()->create(['merchant_id' => $merchant->id, 'customer_name' => "C{$i}", 'customer_phone' => '+38344000000', 'fulfillment_status' => 'confirmed', 'confirmed_at' => now()]);
         }
 
         $this->actingAs($owner)->post('/orders', [

@@ -100,7 +100,7 @@ class ExportController extends Controller
 
         return $this->streamCsv(
             'products-'.now()->format('Y-m-d').'.csv',
-            ['Name', 'SKU', 'Description', 'Price', 'Stock', 'Active', 'Created'],
+            ['Name', 'SKU', 'Description', 'Price', 'Stock on hand', 'Reserved', 'Available', 'Active', 'Created'],
             $query,
             function (Product $product) {
                 return [
@@ -109,6 +109,8 @@ class ExportController extends Controller
                     $product->description ?? '',
                     $product->price,
                     $product->stock,
+                    $product->reserved,
+                    $product->available,
                     $product->is_active ? 'Yes' : 'No',
                     $product->created_at->format('Y-m-d H:i'),
                 ];

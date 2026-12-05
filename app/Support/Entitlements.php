@@ -70,7 +70,9 @@ class Entitlements
     {
         $start = now($this->merchant->timezone())->startOfMonth()->utc();
 
-        return $this->merchant->orders()->withTrashed()->where('created_at', '>=', $start)->count();
+        // Confirmed orders count, including ones later cancelled or deleted.
+        // Drafts (such as AI suggestions) do not count until confirmed.
+        return $this->merchant->orders()->withTrashed()->where('confirmed_at', '>=', $start)->count();
     }
 
     public function canCreateOrder(): bool

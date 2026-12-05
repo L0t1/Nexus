@@ -2,11 +2,14 @@
 
 namespace App\Jobs;
 
+use App\Enums\OrderSource;
+use App\Exceptions\OrderException;
 use App\Models\Conversation;
 use App\Models\Merchant;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\OrderService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -14,6 +17,11 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Turns a complete AI extraction into a DRAFT order for staff to review.
+ * Drafts hold no stock and do not use the monthly order quota; staff
+ * confirm (or discard) them from the order page.
+ */
 class ProcessAiOrder implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -27,20 +35,11 @@ class ProcessAiOrder implements ShouldQueue
         public Conversation $conversation,
     ) {}
 
-    public function handle(): void
+    public function handle(OrderService $orders): void
     {
         $extraction = $this->message->ai_extraction;
 
-        if (! $extraction || ! ($extraction['has_order_intent'] ?? false)) {
-            return;
-        }
-
-        if (! $this->hasMinimumOrderData($extraction)) {
-            Log::info('AI order: insufficient data to auto-create', [
-                'message_id' => $this->message->id,
-                'fields' => array_keys(array_filter($extraction)),
-            ]);
-
+        if (! $extraction || ! ($extraction['has_order_intent'] ?? false) || ! $this->hasMinimumOrderData($extraction)) {
             return;
         }
 
@@ -49,91 +48,48 @@ class ProcessAiOrder implements ShouldQueue
             return;
         }
 
-        // Deduplicate: skip if an AI draft order was already made for this conversation in the last 30 min
-        $alreadyCreated = Order::where('conversation_id', $this->conversation->id)
-            ->where('is_ai_generated', true)
-            ->where('created_at', '>', now()->subMinutes(30))
+        // One open AI draft per conversation at a time.
+        $hasDraft = Order::withoutGlobalScopes()
+            ->where('merchant_id', $merchant->id)
+            ->where('conversation_id', $this->conversation->id)
+            ->where('source', OrderSource::Ai->value)
+            ->where('fulfillment_status', 'draft')
             ->exists();
+        if ($hasDraft) {
+            return;
+        }
 
-        if ($alreadyCreated) {
-            Log::info('AI order: duplicate skipped', ['conversation_id' => $this->conversation->id]);
+        $product = $this->matchProduct($merchant, $extraction['product_intent'] ?? null);
+        if (! $product) {
+            Log::info('AI order: no product match', ['merchant_id' => $merchant->id, 'message_id' => $this->message->id]);
 
             return;
         }
 
-        // Match the product intent to a real product
-        $matchedProduct = $this->matchProduct($merchant, $extraction['product_intent'] ?? null);
-
-        if (! $matchedProduct) {
-            Log::info('AI order: no product match found', [
-                'intent' => $extraction['product_intent'] ?? null,
-                'merchant_id' => $merchant->id,
-            ]);
-
-            return;
+        try {
+            $orders->create($merchant, [
+                'customer_name' => $extraction['customer_name'] ?? $this->conversation->contact?->name ?? 'Customer',
+                'customer_phone' => $extraction['phone_number'] ?? $this->conversation->contact?->phone ?? '',
+                'shipping_city' => $extraction['city'] ?? null,
+                'shipping_neighborhood' => $extraction['neighborhood'] ?? null,
+                'shipping_street' => $extraction['street_address'] ?? null,
+                'contact_id' => $this->conversation->contact_id,
+                'conversation_id' => $this->conversation->id,
+                'payment_method' => 'cod',
+                'items' => [['product_id' => $product->id, 'qty' => max(1, min(100, (int) ($extraction['quantity'] ?? 1)))]],
+                'idempotency_key' => 'ai-msg-'.$this->message->id,
+                'ai_confidence' => [
+                    'matched_product' => $product->name,
+                    'product_intent' => $extraction['product_intent'] ?? null,
+                    'message_id' => $this->message->id,
+                ],
+                'internal_notes' => 'Suggested by AI from the conversation. Check the details, then confirm.',
+            ], OrderSource::Ai, null, confirm: false);
+        } catch (OrderException $e) {
+            Log::info('AI order: draft not created', ['reason' => $e->getMessage(), 'message_id' => $this->message->id]);
         }
-
-        if ($matchedProduct->stock <= 0) {
-            Log::info('AI order: matched product is out of stock', [
-                'product' => $matchedProduct->name,
-            ]);
-
-            return;
-        }
-
-        $qty = max(1, (int) ($extraction['quantity'] ?? 1));
-        $price = (float) $matchedProduct->price;
-        $shippingCost = 3.00;
-        $subtotal = round($qty * $price, 2);
-        $total = round($subtotal + $shippingCost, 2);
-
-        $order = Order::create([
-            'merchant_id' => $merchant->id,
-            'contact_id' => $this->conversation->contact_id,
-            'conversation_id' => $this->conversation->id,
-            'customer_name' => $extraction['customer_name']
-                                        ?? $this->conversation->contact?->name
-                                        ?? 'Unknown',
-            'customer_phone' => $extraction['phone_number']
-                                        ?? $this->conversation->contact?->phone,
-            'shipping_city' => $extraction['city'] ?? '',
-            'shipping_neighborhood' => $extraction['neighborhood'] ?? null,
-            'shipping_street' => $extraction['street_address'] ?? '',
-            'payment_method' => 'cod',
-            'payment_status' => 'pending',
-            'fulfillment_status' => 'draft',
-            'items' => [[
-                'name' => $matchedProduct->name,
-                'sku' => $matchedProduct->sku,
-                'qty' => $qty,
-                'price' => $price,
-            ]],
-            'subtotal' => $subtotal,
-            'shipping_cost' => $shippingCost,
-            'total' => $total,
-            'is_ai_generated' => true,
-            'ai_confidence' => [
-                'matched_product' => $matchedProduct->name,
-                'product_intent' => $extraction['product_intent'] ?? null,
-            ],
-            'internal_notes' => 'Auto-created by AI assistant. Review and confirm before dispatching.',
-        ]);
-
-        Log::info('AI order auto-created as draft', [
-            'order_id' => $order->id,
-            'order_number' => $order->order_number,
-            'merchant_id' => $merchant->id,
-            'conversation_id' => $this->conversation->id,
-            'product' => $matchedProduct->name,
-            'total' => $total,
-        ]);
     }
 
-    // ─── Helpers ────────────────────────────────────────────────────────────
-
-    /**
-     * All five fields must be present to attempt auto-creation.
-     */
     private function hasMinimumOrderData(array $extraction): bool
     {
         return ! empty($extraction['customer_name'])
@@ -141,53 +97,33 @@ class ProcessAiOrder implements ShouldQueue
             && ! empty($extraction['city'])
             && ! empty($extraction['street_address'])
             && ! empty($extraction['product_intent'])
-            && ($extraction['product_intent'] !== 'Unknown Product');
+            && $extraction['product_intent'] !== 'Unknown Product';
     }
 
-    /**
-     * Fuzzy-match the customer's stated product intent to an active product
-     * in the merchant's catalogue.
-     */
+    /** Match the stated product to an active, in-stock catalogue product. */
     private function matchProduct(Merchant $merchant, ?string $intent): ?Product
     {
-        if (! $intent) {
+        $intent = mb_strtolower(trim((string) $intent));
+        if ($intent === '') {
             return null;
         }
 
-        $products = $merchant->products()
-            ->where('is_active', true)
-            ->where('stock', '>', 0)
-            ->get();
+        $products = Product::withoutGlobalScopes()->where('merchant_id', $merchant->id)->sellable()->get();
 
-        if ($products->isEmpty()) {
-            return null;
-        }
-
-        $intentLower = strtolower(trim($intent));
-        $bestMatch = null;
+        $best = null;
         $bestScore = 0.0;
-
         foreach ($products as $product) {
-            $nameLower = strtolower($product->name);
-
-            // Exact match — return immediately
-            if ($nameLower === $intentLower) {
+            $name = mb_strtolower($product->name);
+            if ($name === $intent || str_contains($name, $intent) || str_contains($intent, $name)) {
                 return $product;
             }
-
-            // Substring containment
-            if (str_contains($nameLower, $intentLower) || str_contains($intentLower, $nameLower)) {
-                return $product;
-            }
-
-            // Fuzzy similarity (threshold: 60%)
-            similar_text($intentLower, $nameLower, $percent);
-            if ($percent > $bestScore && $percent >= 60.0) {
+            similar_text($intent, $name, $percent);
+            if ($percent >= 60.0 && $percent > $bestScore) {
                 $bestScore = $percent;
-                $bestMatch = $product;
+                $best = $product;
             }
         }
 
-        return $bestMatch;
+        return $best;
     }
 }

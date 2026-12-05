@@ -83,12 +83,12 @@ class AiChatService
         // ── Active products list ──────────────────────────────────────────────
         $products = $merchant->products()
             ->where('is_active', true)
-            ->select(['name', 'sku', 'price', 'stock', 'description'])
+            ->select(['id', 'name', 'sku', 'price', 'stock', 'reserved', 'track_stock', 'description', 'image_path'])
             ->orderBy('name')
             ->get();
 
         $productLines = $products->map(function ($p) {
-            $stock = $p->stock > 0 ? "in stock ({$p->stock})" : 'OUT OF STOCK';
+            $stock = ! $p->track_stock ? 'available' : ($p->available > 0 ? "in stock ({$p->available})" : 'OUT OF STOCK');
             $desc = $p->description ? " — {$p->description}" : '';
 
             return "- {$p->name} (SKU: {$p->sku}) | Price: {$p->price} | {$stock}{$desc}";

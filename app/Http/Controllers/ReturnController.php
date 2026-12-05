@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Exceptions\OrderException;
 use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderReturn;
+use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -70,7 +74,7 @@ class ReturnController extends Controller
         return back()->with('success', "Return {$return->return_number} created.");
     }
 
-    public function updateStatus(Request $request, OrderReturn $return): RedirectResponse
+    public function updateStatus(Request $request, OrderReturn $return, OrderService $orders): RedirectResponse
     {
         abort_unless($return->belongsToMerchant($request->user()->merchant), 403);
 
@@ -95,14 +99,26 @@ class ReturnController extends Controller
         if ($validated['status'] === 'approved') {
             $updates['approved_at'] = now();
         }
-        if ($validated['status'] === 'received') {
-            $updates['received_at'] = now();
-        }
-        if ($validated['status'] === 'refunded') {
-            $updates['refunded_at'] = now();
-            // Update order payment status
-            $return->order->update(['payment_status' => 'refunded']);
-            OrderEvent::log($return->order, 'refunded', "Order refunded via return {$return->return_number}. Amount: €{$validated['refund_amount']}.");
+        $order = $return->order;
+
+        try {
+            if ($validated['status'] === 'received') {
+                $updates['received_at'] = now();
+                // The goods are back: mark the order returned and put the stock back.
+                if ($order && $order->status()->canTransitionTo(OrderStatus::Returned)) {
+                    $orders->transition($order, OrderStatus::Returned, $request->user(), ['restock' => true, 'reason' => "Return {$return->return_number}"]);
+                }
+            }
+            if ($validated['status'] === 'refunded') {
+                $updates['refunded_at'] = now();
+                if ($order) {
+                    $orders->setPaymentStatus($order->fresh(), PaymentStatus::Refunded, $request->user());
+                    $amount = isset($validated['refund_amount']) ? number_format((float) $validated['refund_amount'], 2) : null;
+                    OrderEvent::log($order, 'refunded', "Refunded via return {$return->return_number}".($amount ? " ({$amount})" : '').'.');
+                }
+            }
+        } catch (OrderException $e) {
+            return back()->withErrors(['status' => $e->getMessage()]);
         }
 
         $return->update($updates);
