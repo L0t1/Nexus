@@ -46,7 +46,7 @@ class OrderService
      *     items: list<array{product_id?: ?int, variant_id?: ?int, name?: ?string, qty: int, price?: numeric|null}>,
      *     shipping_cost?: numeric|null, payment_method?: ?string, contact_id?: ?int,
      *     conversation_id?: ?int, internal_notes?: ?string, coupon_code?: ?string,
-     *     idempotency_key?: ?string, ai_confidence?: ?array
+     *     idempotency_key?: ?string, ai_confidence?: ?array, order_form_id?: ?int, free_shipping_over?: numeric|null
      * }  $input
      */
     public function create(Merchant $merchant, array $input, OrderSource $source, ?User $user = null, bool $confirm = true, bool $trustPrices = false): Order
@@ -70,6 +70,7 @@ class OrderService
                     'conversation_id' => $input['conversation_id'] ?? null,
                     'created_by' => $user?->id,
                     'source' => $source->value,
+                    'order_form_id' => $input['order_form_id'] ?? null,
                     'idempotency_key' => $input['idempotency_key'] ?? null,
                     'customer_name' => $input['customer_name'],
                     'customer_phone' => $input['customer_phone'] ?? '',
@@ -91,6 +92,9 @@ class OrderService
                 $order->save();
 
                 $this->writeLines($order, $lines);
+                if (isset($input['free_shipping_over']) && array_sum(array_map(fn ($l) => $l['quantity'] * $l['unit_price'], $lines)) >= (float) $input['free_shipping_over']) {
+                    $order->shipping_cost = 0;
+                }
                 $this->applyCoupon($order, $input['coupon_code'] ?? null, $merchant);
                 $this->recalculate($order, $merchant);
                 $order->save();

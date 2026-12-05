@@ -135,7 +135,7 @@ const emit = defineEmits(['done']);
 
 const { t } = useI18n();
 const page = usePage();
-const currency = computed(() => page.props.merchant?.currency || 'EUR');
+const currency = computed(() => page.props.auth?.merchant?.currency || 'EUR');
 const uid = Math.random().toString(36).slice(2, 8);
 const id = (name) => `oe-${uid}-${name}`;
 const money = (v) => formatMoney(v, currency.value);

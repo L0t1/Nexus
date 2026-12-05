@@ -291,7 +291,7 @@ const props = defineProps({
 
 const { t } = useI18n();
 const page = usePage();
-const currency = computed(() => page.props.merchant?.currency || 'EUR');
+const currency = computed(() => page.props.auth?.merchant?.currency || 'EUR');
 const isAdmin = computed(() => page.props.auth?.user?.roles?.includes('admin'));
 const money = (v) => formatMoney(v, currency.value);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);

@@ -13,7 +13,7 @@
                 {{ $t('orderDetail.aiGenerated') }}
               </div>
             </div>
-            <p class="text-xs text-nexus-500 mt-0.5">{{ formatDate(order.created_at) }}</p>
+            <p class="text-xs text-nexus-500 mt-0.5">{{ formatDate(order.created_at) }}<span v-if="order.order_form"> · {{ $t('orderShow.viaForm', { name: order.order_form.title }) }}</span></p>
           </div>
         </div>
         <div class="flex items-center gap-2 flex-wrap">

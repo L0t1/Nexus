@@ -17,7 +17,9 @@ use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderFormController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PublicOrderFormController;
 use App\Http\Controllers\ReplyTemplateController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\ScheduledMessageController;
@@ -147,6 +149,16 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
         Route::put('/couriers/{courier}', [DeliveryController::class, 'updateCourier'])->name('couriers.update');
         Route::delete('/couriers/{courier}', [DeliveryController::class, 'destroyCourier'])->name('couriers.destroy');
         Route::post('/settlements', [DeliveryController::class, 'storeSettlement'])->middleware('feature:cod_reconciliation')->name('settlements.store');
+    });
+
+    // Hosted order forms (public links customers order through)
+    Route::middleware('feature:order_forms')->group(function () {
+        Route::get('/order-forms', [OrderFormController::class, 'index'])->name('order-forms.index');
+        Route::middleware('role:admin')->group(function () {
+            Route::post('/order-forms', [OrderFormController::class, 'store'])->name('order-forms.store');
+            Route::put('/order-forms/{orderForm}', [OrderFormController::class, 'update'])->name('order-forms.update');
+            Route::delete('/order-forms/{orderForm}', [OrderFormController::class, 'destroy'])->name('order-forms.destroy');
+        });
     });
 
     // Contacts
@@ -317,3 +329,8 @@ Route::post('/feedback/{token}', [CsatController::class, 'submitFeedback'])->nam
 
 // Public Storefront (no auth required)
 Route::get('/shop/{slug}', [StorefrontController::class, 'show'])->name('storefront.show');
+
+// Public hosted order forms (no auth required)
+Route::get('/f/{slug}', [PublicOrderFormController::class, 'show'])->name('order-forms.public');
+Route::post('/f/{slug}', [PublicOrderFormController::class, 'submit'])->middleware('throttle:order-form')->name('order-forms.submit');
+Route::get('/f/{slug}/thanks/{order}', [PublicOrderFormController::class, 'thanks'])->middleware('signed')->name('order-forms.thanks');

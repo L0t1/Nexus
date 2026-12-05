@@ -67,7 +67,7 @@ class OrderController extends Controller
         $merchant = $request->user()->merchant;
         abort_unless($order->belongsToMerchant($merchant), 403);
 
-        $order->load(['contact', 'conversation', 'creator:id,name', 'events.user:id,name', 'invoice', 'orderItems', 'courier', 'settlement:id,reference,settled_on']);
+        $order->load(['contact', 'conversation', 'creator:id,name', 'events.user:id,name', 'invoice', 'orderItems', 'courier', 'settlement:id,reference,settled_on', 'orderForm:id,title']);
 
         return Inertia::render('Orders/Show', [
             'order' => $order,

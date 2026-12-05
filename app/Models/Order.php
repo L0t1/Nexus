@@ -134,6 +134,11 @@ class Order extends Model
         return $this->belongsTo(CourierSettlement::class, 'courier_settlement_id');
     }
 
+    public function orderForm(): BelongsTo
+    {
+        return $this->belongsTo(OrderForm::class)->withTrashed();
+    }
+
     public function coupon(): BelongsTo
     {
         return $this->belongsTo(Coupon::class);

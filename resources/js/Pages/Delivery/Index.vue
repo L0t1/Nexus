@@ -212,7 +212,7 @@ const props = defineProps({
 });
 
 const page = usePage();
-const money = (v) => formatMoney(v, page.props.merchant?.currency || 'EUR');
+const money = (v) => formatMoney(v, page.props.auth?.merchant?.currency || 'EUR');
 const formatDate = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 const differenceClass = (d) => (Math.abs(d) < 0.005 ? 'text-accent-emerald' : d < 0 ? 'text-accent-rose' : 'text-accent-amber');
 const today = new Date().toISOString().slice(0, 10);
