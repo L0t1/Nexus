@@ -2,123 +2,104 @@
 
 namespace App\Jobs;
 
+use App\Channels\ChannelApiException;
+use App\Channels\ChannelRegistry;
+use App\Enums\MessageStatus;
+use App\Models\Channel;
 use App\Models\Conversation;
-use App\Models\Merchant;
 use App\Models\Message;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Delivers one outbound message through the conversation's own channel.
+ * There is no fallback to any platform-wide credential: a message that
+ * cannot be sent with the merchant's channel is marked failed with the
+ * reason, and the agent can retry it from the inbox.
+ */
 class SendOutboundMessage implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
-
-    public int $backoff = 30;
+    public int $tries = 4;
 
     public function __construct(
         public Message $message,
-        public Conversation $conversation
+        public Conversation $conversation,
     ) {}
 
-    public function handle(): void
+    /** Exponential backoff for transient provider errors. */
+    public function backoff(): array
     {
-        $merchant = $this->conversation->merchant;
-        $contact = $this->conversation->contact;
-        $platform = $this->conversation->platform;
+        return [15, 60, 300];
+    }
 
-        if (! $contact?->external_id) {
-            Log::warning('Cannot send outbound: no external_id', ['message_id' => $this->message->id]);
-            $this->message->update(['status' => 'failed']);
+    public function handle(ChannelRegistry $registry): void
+    {
+        $message = $this->message->fresh();
+        if (! $message || $message->status !== MessageStatus::Queued->value) {
+            return; // Already sent, cancelled or deleted.
+        }
+
+        $conversation = Conversation::withoutGlobalScopes()->with('contact')->find($this->conversation->id);
+        $channel = $conversation?->channel_id ? Channel::withoutGlobalScopes()->find($conversation->channel_id) : null;
+
+        if (! $conversation || ! $channel || $channel->merchant_id !== $conversation->merchant_id) {
+            $this->fail($message, 'This conversation has no connected channel to send through.');
+
+            return;
+        }
+
+        if (! $channel->is_active) {
+            $this->fail($message, "{$channel->label} is disconnected. Reconnect it in Channels to send messages.");
+
+            return;
+        }
+
+        $adapter = $registry->for($channel->platform);
+        if (! $adapter || ! $adapter->canSend() || ! $conversation->contact) {
+            $this->fail($message, 'Messages cannot be sent through this channel.');
 
             return;
         }
 
         try {
-            match ($platform) {
-                'instagram', 'facebook' => $this->sendViaMetaMessenger($merchant, $contact->external_id),
-                'whatsapp' => $this->sendViaWhatsApp($merchant, $contact->external_id),
-                default => Log::info('Manual platform — no outbound API', ['platform' => $platform]),
-            };
+            $externalId = $adapter->send($channel, $conversation->contact, $message);
+        } catch (ChannelApiException $e) {
+            if ($e->reconnect) {
+                $channel->markActionRequired($e->getMessage());
+            }
 
-            $this->message->update(['status' => 'delivered']);
-        } catch (\Exception $e) {
-            Log::error('Outbound message failed', [
-                'message_id' => $this->message->id,
-                'platform' => $platform,
-                'error' => $e->getMessage(),
-            ]);
-            $this->message->update(['status' => 'failed']);
-            throw $e; // Re-throw for retry
+            if ($e->permanent || $this->attempts() >= $this->tries) {
+                $this->fail($message, $e->getMessage());
+
+                return;
+            }
+
+            $message->forceFill(['error' => $e->getMessage()])->save();
+            $this->release($this->backoff()[$this->attempts() - 1] ?? 300);
+
+            return;
         }
+
+        $message->forceFill([
+            'status' => MessageStatus::Sent->value,
+            'external_message_id' => $externalId ?? $message->external_message_id,
+            'channel_id' => $channel->id,
+            'error' => null,
+        ])->save();
+
+        $channel->markHealthy();
     }
 
-    private function sendViaMetaMessenger(Merchant $merchant, string $recipientId): void
+    private function fail(Message $message, string $reason): void
     {
-        $channel = $this->conversation->channel;
+        $message->forceFill(['status' => MessageStatus::Failed->value, 'error' => mb_substr($reason, 0, 1000)])->save();
 
-        $token = $channel?->credentials['page_token']
-            ?? $channel?->credentials['instagram_token']
-            ?? $merchant->meta_credentials['page_token']
-            ?? config('services.meta.page_token');
-
-        if (! $token) {
-            throw new \RuntimeException('No Meta page token configured for channel');
-        }
-
-        $response = Http::withToken($token)
-            ->post('https://graph.facebook.com/v19.0/me/messages', [
-                'recipient' => ['id' => $recipientId],
-                'message' => ['text' => $this->message->body],
-            ]);
-
-        if (! $response->successful()) {
-            throw new \RuntimeException("Meta API error: {$response->body()}");
-        }
-
-        // Store external message ID for tracking
-        $externalId = $response->json('message_id');
-        if ($externalId) {
-            $this->message->update(['external_message_id' => $externalId]);
-        }
-    }
-
-    private function sendViaWhatsApp(Merchant $merchant, string $recipientPhone): void
-    {
-        $channel = $this->conversation->channel;
-
-        $token = $channel?->credentials['whatsapp_token']
-            ?? $merchant->meta_credentials['whatsapp_token']
-            ?? config('services.whatsapp.token');
-
-        $phoneId = $channel?->external_id
-            ?? $merchant->meta_credentials['whatsapp_phone_id']
-            ?? config('services.whatsapp.phone_id');
-
-        if (! $token || ! $phoneId) {
-            throw new \RuntimeException('No WhatsApp credentials configured for channel');
-        }
-
-        $response = Http::withToken($token)
-            ->post("https://graph.facebook.com/v19.0/{$phoneId}/messages", [
-                'messaging_product' => 'whatsapp',
-                'to' => preg_replace('/[^0-9]/', '', $recipientPhone),
-                'type' => 'text',
-                'text' => ['body' => $this->message->body],
-            ]);
-
-        if (! $response->successful()) {
-            throw new \RuntimeException("WhatsApp API error: {$response->body()}");
-        }
-
-        $wamId = $response->json('messages.0.id');
-        if ($wamId) {
-            $this->message->update(['external_message_id' => $wamId]);
-        }
+        Log::warning('Outbound message failed', ['message_id' => $message->id, 'reason' => $reason]);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Services\AiChatService;
+use App\Services\OutboundMessageService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -51,30 +52,14 @@ class ProcessAiReply implements ShouldQueue
             return;
         }
 
-        // Store the outbound message
-        $outbound = Message::create([
-            'conversation_id' => $this->conversation->id,
-            'contact_id' => $this->conversation->contact_id,
-            'direction' => 'outbound',
-            'type' => 'text',
-            'body' => $replyText,
-            'status' => 'sent',
-            'is_ai_generated' => true,
-        ]);
-
-        // Update conversation last-message metadata
-        $this->conversation->updateLastMessage($outbound);
-
-        // Physically send the reply via the platform
-        SendOutboundMessage::dispatch($outbound, $this->conversation);
+        app(OutboundMessageService::class)->send($this->conversation, $replyText, aiGenerated: true);
 
         // Count against the merchant's monthly quota
-        $merchant->incrementAiMessageCount();
+        $merchant->consumeAiCredits(1);
 
         Log::info('AI auto-reply dispatched', [
             'merchant_id' => $merchant->id,
             'conversation_id' => $this->conversation->id,
-            'message_id' => $outbound->id,
         ]);
     }
 }

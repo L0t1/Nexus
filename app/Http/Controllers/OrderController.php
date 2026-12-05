@@ -63,7 +63,7 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order): Response
     {
-        abort_unless($order->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($order->belongsToMerchant($request->user()->merchant), 403);
 
         $order->load(['contact', 'conversation', 'creator:id,name', 'events.user:id,name', 'invoice']);
 
@@ -117,10 +117,11 @@ class OrderController extends Controller
         $validated = $request->validate($rules, $messages);
 
         // Enforce subscription order limit
-        $limit = $merchant->order_limit;
-        if ($limit !== null && $merchant->orders()->count() >= $limit) {
+        if (! $merchant->entitlements()->canCreateOrder()) {
+            $limit = $merchant->entitlements()->limit('orders_per_month');
+
             return back()->withErrors([
-                'limit' => "You have reached your plan limit of {$limit} orders. Please upgrade to the Pro plan.",
+                'limit' => "You have reached your plan limit of {$limit} orders this month.",
             ]);
         }
 
@@ -155,7 +156,7 @@ class OrderController extends Controller
 
     public function updateStatus(Request $request, Order $order): RedirectResponse
     {
-        abort_unless($order->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($order->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'fulfillment_status' => 'nullable|in:draft,confirmed,processing,dispatched,in_transit,out_for_delivery,delivered,returned,cancelled',
@@ -235,7 +236,7 @@ class OrderController extends Controller
 
     public function dispatch(Request $request, Order $order): RedirectResponse
     {
-        abort_unless($order->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($order->belongsToMerchant($request->user()->merchant), 403);
         abort_unless($order->canBeDispatched(), 422, 'Order cannot be dispatched in current state.');
 
         $courier = app(CourierServiceInterface::class);
@@ -257,7 +258,7 @@ class OrderController extends Controller
 
     public function destroy(Request $request, Order $order): RedirectResponse
     {
-        abort_unless($order->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($order->belongsToMerchant($request->user()->merchant), 403);
 
         // Activity Log
         ActivityLog::record($order->merchant_id, 'order.deleted', "Deleted order #{$order->order_number}.", 'Order', $order->id);

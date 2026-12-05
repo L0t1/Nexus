@@ -258,6 +258,7 @@ import PlatformIcon from '@/Components/PlatformIcon.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import CitySelect from '@/Components/CitySelect.vue';
+import { requestJson } from '@/lib/http';
 
 const props = defineProps({
   conversation: { type: Object, required: true },
@@ -460,7 +461,7 @@ function insertTemplate(tpl) {
   replyText.value = body;
   showTemplates.value = false;
   // Track usage
-  fetch(`/templates/${tpl.id}/use`, { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content, 'Accept': 'application/json' } });
+  requestJson(`/templates/${tpl.id}/use`, { method: 'POST' }).catch(() => {});
 }
 
 // ── Scheduled messages ──────────────────────────────

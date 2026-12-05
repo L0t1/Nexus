@@ -3,16 +3,23 @@
 namespace App\Models;
 
 use App\Notifications\AiQuotaWarning;
+use App\Support\Entitlements;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Merchant extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /**
+     * Plan, billing and usage columns are deliberately not fillable: they
+     * can only change through forceFill() in trusted code paths, never from
+     * request input.
+     */
     protected $fillable = [
         'user_id',
         'business_name',
@@ -23,52 +30,50 @@ class Merchant extends Model
         'country',
         'city',
         'address',
+        'timezone',
         'default_currency',
         'default_tax_rate',
         'tax_label',
         'tax_inclusive',
-        'subscription_tier',
-        'subscription_expires_at',
-        'is_active',
         'onboarding_completed',
         'ai_enabled',
-        'ai_monthly_messages_count',
-        'ai_extra_credits',
-        'ai_messages_reset_at',
+        'ai_extraction_enabled',
         'settings',
+    ];
+
+    /** Secrets and internal configuration never leave the server by serialisation. */
+    protected $hidden = [
         'meta_credentials',
+        'settings',
     ];
 
     protected $casts = [
         'settings' => 'array',
-        'meta_credentials' => 'array',
+        'meta_credentials' => 'encrypted:array',
         'subscription_expires_at' => 'datetime',
         'ai_messages_reset_at' => 'datetime',
         'is_active' => 'boolean',
         'onboarding_completed' => 'boolean',
         'ai_enabled' => 'boolean',
+        'ai_extraction_enabled' => 'boolean',
         'ai_monthly_messages_count' => 'integer',
         'ai_extra_credits' => 'integer',
         'default_tax_rate' => 'decimal:2',
         'tax_inclusive' => 'boolean',
     ];
 
-    protected $appends = [
-        'features',
-        'ai_messages_remaining',
-        'orders_monthly_limit',
-    ];
-
-    public function getFeaturesAttribute()
-    {
-        return $this->allowed_features;
-    }
+    public const DEFAULT_TIMEZONE = 'Europe/Belgrade';
 
     // ─── Relationships ────────────────────────────
 
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function staff(): HasMany
+    {
+        return $this->hasMany(User::class, 'merchant_id');
     }
 
     public function contacts(): HasMany
@@ -89,6 +94,31 @@ class Merchant extends Model
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    public function productVariants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    public function couriers(): HasMany
+    {
+        return $this->hasMany(Courier::class);
+    }
+
+    public function settlements(): HasMany
+    {
+        return $this->hasMany(CourierSettlement::class);
+    }
+
+    public function orderForms(): HasMany
+    {
+        return $this->hasMany(OrderForm::class);
     }
 
     public function tags(): HasMany
@@ -141,178 +171,126 @@ class Merchant extends Model
         return $this->hasMany(DemandForecast::class);
     }
 
-    // ─── Helpers ──────────────────────────────────
+    public function channels(): HasMany
+    {
+        return $this->hasMany(Channel::class);
+    }
 
-    // Messages per month each tier may auto-send via AI (null = unlimited)
-    public const AI_MONTHLY_LIMITS = [
-        'starter' => 0,      // No AI
-        'growth' => 300,    // Basic AI Extraction
-        'scale' => 1500,   // Full AI Assistant + Auto Replies
-        'ultimate' => null,   // Unlimited (Custom/Enterprise)
-    ];
+    public function aiRuns(): HasMany
+    {
+        return $this->hasMany(AiRun::class);
+    }
 
-    public const FEATURES_MAP = [
-        'starter' => [
-            'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
-            'orders', 'inbox', 'analytics',
-        ],
-        'growth' => [
-            'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
-            'orders', 'inbox', 'analytics', 'advanced_analytics',
-            'invoices', 'coupons', 'team_activity', 'ai_extraction',
-        ],
-        'scale' => [
-            'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
-            'orders', 'inbox', 'analytics', 'advanced_analytics',
-            'broadcasts', 'invoices', 'coupons', 'csat', 'team_activity',
-            'storefront', 'whatsapp_sync', 'forecast', 'ai_chat',
-            'ai_extraction', 'smart_order', 'priority_inbox', 'all_channels',
-        ],
-        'ultimate' => [
-            'products', 'contacts', 'tags', 'templates', 'followups', 'returns',
-            'orders', 'inbox', 'analytics', 'advanced_analytics',
-            'broadcasts', 'invoices', 'coupons', 'csat', 'team_activity',
-            'storefront', 'whatsapp_sync', 'forecast', 'ai_chat',
-            'ai_extraction', 'smart_order', 'priority_inbox', 'custom_branding',
-            'dedicated_support', 'all_channels',
-        ],
-    ];
+    // ─── Plan & entitlements ──────────────────────
+
+    public function entitlements(): Entitlements
+    {
+        return Entitlements::for($this);
+    }
 
     public function hasFeature(string $feature): bool
     {
-        $tier = $this->subscription_tier ?? 'starter';
-
-        if ($feature === 'all_channels' && in_array($tier, ['scale', 'ultimate'])) {
-            return true;
-        }
-
-        return in_array($feature, self::FEATURES_MAP[$tier] ?? []);
-    }
-
-    public function getAllowedFeaturesAttribute(): array
-    {
-        $tier = $this->subscription_tier ?? 'starter';
-
-        // If subscription has expired, fall back to starter
-        if (! $this->isSubscriptionActive()) {
-            $tier = 'starter';
-        }
-
-        return self::FEATURES_MAP[$tier] ?? [];
+        return $this->entitlements()->has($feature);
     }
 
     public function isSubscriptionActive(): bool
     {
-        return $this->is_active &&
-               ($this->subscription_expires_at === null || $this->subscription_expires_at->isFuture());
+        return (bool) $this->is_active
+            && ($this->subscription_expires_at === null || $this->subscription_expires_at->isFuture());
+    }
+
+    public function timezone(): string
+    {
+        return $this->timezone ?: self::DEFAULT_TIMEZONE;
+    }
+
+    public function currency(): string
+    {
+        return $this->default_currency ?: 'EUR';
+    }
+
+    // ─── AI credits ───────────────────────────────
+
+    public function resetAiCounterIfNewMonth(): void
+    {
+        $resetAt = $this->ai_messages_reset_at;
+        $monthStart = now()->startOfMonth();
+
+        if ($resetAt === null || $resetAt->lt($monthStart)) {
+            $this->forceFill([
+                'ai_monthly_messages_count' => 0,
+                'ai_messages_reset_at' => $monthStart,
+            ])->save();
+        }
     }
 
     /**
-     * Whether the merchant can fire an AI auto-reply right now.
-     * Checks: feature access, toggle, and monthly quota.
+     * Whether an AI auto-reply may be sent now: plan feature, merchant
+     * toggle and remaining credits.
      */
     public function canSendAiReply(): bool
     {
-        if (! $this->hasFeature('ai_chat') && ! $this->hasFeature('ai_extraction')) {
-            return false;
-        }
-        if (! $this->ai_enabled) {
-            return false;
-        }
+        return $this->hasFeature('ai_chat')
+            && $this->ai_enabled
+            && $this->entitlements()->hasAiCredits();
+    }
 
-        $this->maybeResetMonthlyCounter();
-
-        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS)
-            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter']
-            : 0;
-
-        // They can send if:
-        // 1. They are under their monthly limit (and limit is not 0)
-        // 2. OR they have extra credits available
-        $hasMonthlyQuota = ($limit !== 0 && $limit !== null && $this->ai_monthly_messages_count < $limit);
-        $hasUnlimited = ($limit === null);
-        $hasExtraCredits = ($this->ai_extra_credits > 0);
-
-        return $hasMonthlyQuota || $hasUnlimited || $hasExtraCredits;
+    /** Whether background AI extraction may run for this merchant now. */
+    public function canRunAiExtraction(): bool
+    {
+        return $this->hasFeature('ai_extraction')
+            && $this->ai_extraction_enabled !== false
+            && $this->entitlements()->hasAiCredits();
     }
 
     /**
-     * Increment the rolling monthly AI message counter.
-     * Call AFTER a reply is successfully sent.
+     * Atomically consume AI credits: the monthly allowance first, then
+     * purchased extra credits. Returns false if nothing was left.
      */
-    public function incrementAiMessageCount(): void
+    public function consumeAiCredits(int $amount = 1): bool
     {
-        $this->maybeResetMonthlyCounter();
+        $this->resetAiCounterIfNewMonth();
+        $limit = $this->entitlements()->aiCreditsLimit();
 
-        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS)
-            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter']
-            : 0;
+        $consumed = DB::transaction(function () use ($amount, $limit) {
+            $fresh = static::whereKey($this->id)->lockForUpdate()->first();
 
-        // If we are still within the monthly limit, increment monthly count
-        if ($limit === null || $this->ai_monthly_messages_count < $limit) {
-            $this->increment('ai_monthly_messages_count');
-            $currentCount = $this->ai_monthly_messages_count;
+            if ($limit === null || $fresh->ai_monthly_messages_count + $amount <= $limit) {
+                $fresh->increment('ai_monthly_messages_count', $amount);
 
-            // Notifications for monthly quota
-            if ($limit) {
-                $threshold80 = (int) ceil($limit * 0.8);
-                if ($currentCount === $threshold80) {
-                    $this->owner->notify(new AiQuotaWarning($this, 80));
-                } elseif ($currentCount >= $limit) {
-                    $this->owner->notify(new AiQuotaWarning($this, 100));
-                }
+                return true;
             }
-        } else {
-            // Spill over to extra credits
-            if ($this->ai_extra_credits > 0) {
-                $this->decrement('ai_extra_credits');
+
+            if ($fresh->ai_extra_credits >= $amount) {
+                $fresh->decrement('ai_extra_credits', $amount);
+
+                return true;
             }
-        }
-    }
 
-    /**
-     * Returns how many AI messages remain this month (null = unlimited).
-     */
-    public function getAiMessagesRemainingAttribute(): ?int
-    {
-        $limit = self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] ?? 0;
+            return false;
+        });
 
-        if ($limit === null) {
-            return null;
+        $this->refresh();
+
+        if ($consumed && $limit) {
+            $this->notifyQuotaThresholds($limit);
         }
 
-        $this->maybeResetMonthlyCounter();
-
-        $monthlyRemaining = max(0, $limit - $this->ai_monthly_messages_count);
-
-        return $monthlyRemaining + $this->ai_extra_credits;
+        return $consumed;
     }
 
-    private function maybeResetMonthlyCounter(): void
+    private function notifyQuotaThresholds(int $limit): void
     {
-        $resetAt = $this->ai_messages_reset_at;
-
-        if ($resetAt === null || $resetAt->month !== now()->month || $resetAt->year !== now()->year) {
-            $this->update([
-                'ai_monthly_messages_count' => 0,
-                'ai_messages_reset_at' => now()->startOfMonth(),
-            ]);
+        $used = $this->ai_monthly_messages_count;
+        $owner = $this->owner;
+        if (! $owner) {
+            return;
         }
-    }
 
-    public function getOrdersMonthlyLimitAttribute(): ?int
-    {
-        return match ($this->subscription_tier) {
-            'starter' => 100,
-            'growth' => 500,
-            'scale' => null,
-            'ultimate' => null,
-            default => 500,
-        };
-    }
-
-    public function channels()
-    {
-        return $this->hasMany(Channel::class);
+        if ($used === (int) ceil($limit * 0.8)) {
+            $owner->notify(new AiQuotaWarning($this, 80));
+        } elseif ($used === $limit) {
+            $owner->notify(new AiQuotaWarning($this, 100));
+        }
     }
 }

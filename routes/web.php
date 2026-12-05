@@ -4,7 +4,9 @@ use App\Http\Controllers\AiSettingsController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\BroadcastController;
+use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CouponController;
 use App\Http\Controllers\CsatController;
@@ -13,7 +15,6 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\InvoiceController;
-use App\Http\Controllers\OAuthController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReplyTemplateController;
@@ -39,6 +40,11 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:3,1');
+
+    Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
 });
 
 // Email verification routes (auth required, but not yet verified)
@@ -86,8 +92,9 @@ Route::get('/terms-of-service', function () {
     return view('landing.terms');
 })->name('terms');
 
-// Authenticated routes (all require verified email)
-Route::middleware(['auth'])->group(function () { // 'verified' removed temporarily
+// Authenticated routes. Email verification is enforced when
+// REQUIRE_EMAIL_VERIFICATION is on (see EnsureEmailIsVerifiedWhenRequired).
+Route::middleware(['auth', 'verified.optional'])->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -118,6 +125,8 @@ Route::middleware(['auth'])->group(function () { // 'verified' removed temporari
         Route::post('/inbox/{conversation}/reply', [InboxController::class, 'reply'])
             ->name('inbox.reply')
             ->middleware('throttle:60,1');
+        Route::post('/inbox/messages/{message}/retry', [InboxController::class, 'retry'])->name('inbox.retry');
+        Route::get('/inbox/media/{message}', [InboxController::class, 'media'])->name('inbox.media');
     });
 
     // Orders
@@ -256,9 +265,8 @@ Route::middleware(['auth'])->group(function () { // 'verified' removed temporari
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile');
         Route::put('/settings/account', [SettingsController::class, 'updateAccount'])->name('settings.account');
-        Route::put('/settings/channels', [SettingsController::class, 'updateChannels'])->name('settings.channels');
 
-        Route::middleware('feature:priority_inbox')->group(function () {
+        Route::middleware('feature:team')->group(function () {
             Route::post('/settings/agents', [SettingsController::class, 'storeAgent'])->name('settings.agents.store');
             Route::delete('/settings/agents/{agent}', [SettingsController::class, 'destroyAgent'])->name('settings.agents.destroy');
         });
@@ -272,15 +280,21 @@ Route::middleware(['auth'])->group(function () { // 'verified' removed temporari
             Route::post('/settings/ai/toggle', [AiSettingsController::class, 'toggle'])->name('settings.ai.toggle');
         });
 
-        // Meta OAuth — connect Facebook Pages & Instagram automatically
-        Route::get('/auth/meta', [OAuthController::class, 'redirectToMeta'])->name('oauth.meta.redirect');
-        Route::get('/auth/meta/callback', [OAuthController::class, 'handleMetaCallback'])->name('oauth.meta.callback');
-        Route::post('/auth/meta/select-page', [OAuthController::class, 'selectPage'])->name('oauth.meta.select-page');
-        Route::delete('/auth/meta', [OAuthController::class, 'disconnectMeta'])->name('oauth.meta.disconnect');
-
-        // WhatsApp Embedded Signup
-        Route::post('/auth/whatsapp/callback', [OAuthController::class, 'whatsappEmbeddedSignup'])->name('oauth.whatsapp.callback');
-        Route::delete('/auth/whatsapp', [OAuthController::class, 'disconnectWhatsapp'])->name('oauth.whatsapp.disconnect');
+        // Channels. The Meta callback path is registered in the Meta app
+        // settings, so the /auth/meta URLs are kept.
+        Route::get('/channels', [ChannelController::class, 'index'])->name('channels.index');
+        Route::get('/auth/meta', [ChannelController::class, 'redirectToMeta'])->name('oauth.meta.redirect');
+        Route::get('/auth/meta/callback', [ChannelController::class, 'handleMetaCallback'])->name('oauth.meta.callback');
+        Route::post('/auth/meta/select-page', [ChannelController::class, 'selectPage'])->name('oauth.meta.select-page');
+        Route::post('/auth/whatsapp/callback', [ChannelController::class, 'whatsappEmbeddedSignup'])->middleware('throttle:10,1')->name('oauth.whatsapp.callback');
+        Route::post('/channels/whatsapp', [ChannelController::class, 'whatsappManual'])->middleware('throttle:10,1')->name('channels.whatsapp');
+        Route::post('/channels/telegram', [ChannelController::class, 'telegram'])->middleware(['feature:telegram', 'throttle:10,1'])->name('channels.telegram');
+        Route::middleware('feature:website_chat')->group(function () {
+            Route::post('/channels/webchat', [ChannelController::class, 'enableWebChat'])->name('channels.webchat.enable');
+            Route::get('/channels/webchat/test', [ChannelController::class, 'testWebChat'])->name('channels.webchat.test');
+            Route::put('/channels/{channel}/webchat', [ChannelController::class, 'updateWebChat'])->name('channels.webchat.update');
+        });
+        Route::delete('/channels/{channel}', [ChannelController::class, 'destroy'])->name('channels.destroy');
     });
 });
 

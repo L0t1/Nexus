@@ -60,7 +60,7 @@ class CouponController extends Controller
 
     public function update(Request $request, Coupon $coupon): RedirectResponse
     {
-        abort_unless($coupon->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($coupon->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
@@ -86,7 +86,7 @@ class CouponController extends Controller
 
     public function destroy(Request $request, Coupon $coupon): RedirectResponse
     {
-        abort_unless($coupon->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($coupon->belongsToMerchant($request->user()->merchant), 403);
         $coupon->delete();
 
         return back()->with('success', 'Coupon deleted.');

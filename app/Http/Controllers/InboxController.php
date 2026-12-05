@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SendOutboundMessage;
+use App\Channels\ChannelApiException;
+use App\Channels\ChannelRegistry;
 use App\Models\ActivityLog;
+use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Services\OutboundMessageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class InboxController extends Controller
 {
@@ -47,7 +51,7 @@ class InboxController extends Controller
     public function show(Request $request, Conversation $conversation): Response
     {
         // Simple ownership check instead of policy
-        abort_unless($conversation->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($conversation->belongsToMerchant($request->user()->merchant), 403);
 
         $conversation->load('contact');
         $conversation->markAsRead();
@@ -89,56 +93,72 @@ class InboxController extends Controller
         ]);
     }
 
-    public function reply(Request $request, Conversation $conversation): RedirectResponse
+    public function reply(Request $request, Conversation $conversation, OutboundMessageService $outbound): RedirectResponse
     {
-        abort_unless($conversation->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($conversation->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
-            'body' => 'nullable|string|max:5000',
+            'body' => 'nullable|string|max:4000',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
         ]);
 
-        // Determine message type and media
         $type = 'text';
         $media = null;
 
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('chat-images', 'public');
             $type = 'image';
+            // Providers fetch the image from this public URL.
             $media = ['url' => asset('storage/'.$path), 'path' => $path];
         }
 
-        // Must have either text or image
-        if (empty($validated['body']) && ! $media) {
-            return back();
+        if (blank($validated['body'] ?? null) && ! $media) {
+            return back()->withErrors(['body' => 'Write a message or attach an image.']);
         }
 
-        $message = Message::create([
-            'conversation_id' => $conversation->id,
-            'user_id' => $request->user()->id,
-            'direction' => 'outbound',
-            'type' => $type,
-            'body' => $validated['body'] ?? null,
-            'media' => $media,
-            'status' => 'sent',
-        ]);
+        $outbound->send($conversation, $validated['body'] ?? null, $request->user(), $type, $media);
 
-        $conversation->updateLastMessage($message);
-
-        // Dispatch job to send via platform API (IG/WA/FB)
-        if ($conversation->platform !== 'manual') {
-            SendOutboundMessage::dispatch($message, $conversation);
-        }
-
-        // Activity Log
-        ActivityLog::record($conversation->merchant_id, 'message.sent', "Sent message to {$conversation->contact->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact->name]);
+        ActivityLog::record($conversation->merchant_id, 'message.sent', "Sent message to {$conversation->contact?->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact?->name]);
 
         return back();
     }
 
+    public function retry(Request $request, Message $message, OutboundMessageService $outbound): RedirectResponse
+    {
+        $conversation = $message->conversation;
+        abort_unless($conversation && $conversation->belongsToMerchant($request->user()->merchant), 404);
+
+        return $outbound->retry($message)
+            ? back()->with('success', 'Message queued again.')
+            : back()->with('error', 'Only failed messages can be retried.');
+    }
+
+    /**
+     * Inbound media from providers that require the channel token to
+     * download (WhatsApp, Telegram) is streamed through Nexus.
+     */
+    public function media(Request $request, Message $message, ChannelRegistry $registry): SymfonyResponse
+    {
+        $conversation = $message->conversation;
+        abort_unless($conversation && $conversation->belongsToMerchant($request->user()->merchant), 404);
+
+        $channel = $message->channel_id ? Channel::find($message->channel_id) : null;
+        abort_unless($channel && is_array($message->media), 404);
+
+        try {
+            $response = $registry->for($channel->platform)?->media($channel, $message->media);
+        } catch (ChannelApiException) {
+            abort(502, 'The provider did not return this file. It may have expired.');
+        }
+
+        abort_unless($response, 404);
+
+        return $response;
+    }
+
     public function destroy(Request $request, Conversation $conversation): RedirectResponse
     {
-        abort_unless($conversation->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($conversation->belongsToMerchant($request->user()->merchant), 403);
 
         ActivityLog::record($conversation->merchant_id, 'conversation.deleted', "Deleted conversation with {$conversation->contact->name}.", 'Conversation', $conversation->id, ['customer' => $conversation->contact->name]);
 

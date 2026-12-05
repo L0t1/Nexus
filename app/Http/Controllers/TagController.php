@@ -56,7 +56,7 @@ class TagController extends Controller
      */
     public function update(Request $request, Tag $tag): RedirectResponse
     {
-        abort_unless($tag->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($tag->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'name' => 'required|string|max:50',
@@ -73,7 +73,7 @@ class TagController extends Controller
      */
     public function destroy(Request $request, Tag $tag): RedirectResponse
     {
-        abort_unless($tag->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($tag->belongsToMerchant($request->user()->merchant), 403);
 
         $tag->contacts()->detach(); // Remove from all contacts
         $tag->delete();
@@ -86,14 +86,14 @@ class TagController extends Controller
      */
     public function toggleContact(Request $request, Contact $contact): RedirectResponse
     {
-        abort_unless($contact->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($contact->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'tag_id' => 'required|exists:tags,id',
         ]);
 
         $tag = Tag::findOrFail($validated['tag_id']);
-        abort_unless($tag->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($tag->belongsToMerchant($request->user()->merchant), 403);
 
         $contact->tags()->toggle($validated['tag_id']);
 
@@ -116,7 +116,7 @@ class TagController extends Controller
 
         // Verify tag belongs to this merchant
         $tag = Tag::findOrFail($validated['tag_id']);
-        abort_unless($tag->merchant_id === $merchant->id, 403);
+        abort_unless($tag->belongsToMerchant($merchant), 403);
 
         AutoTagRule::create([...$validated, 'merchant_id' => $merchant->id]);
 
@@ -128,7 +128,7 @@ class TagController extends Controller
      */
     public function destroyRule(Request $request, AutoTagRule $rule): RedirectResponse
     {
-        abort_unless($rule->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($rule->belongsToMerchant($request->user()->merchant), 403);
 
         $rule->delete();
 

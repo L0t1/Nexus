@@ -24,24 +24,24 @@ class AiQuotaWarning extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $limit = Merchant::AI_MONTHLY_LIMITS[$this->merchant->subscription_tier] ?? 0;
+        $limit = $this->merchant->entitlements()->aiCreditsLimit() ?? 0;
         $used = $this->merchant->ai_monthly_messages_count;
         $isMax = $this->percentUsed >= 100;
         $business = $this->merchant->business_name;
 
         $subject = $isMax
-            ? "AI Chat limit reached — {$business}"
-            : "AI Chat at {$this->percentUsed}% — {$business}";
+            ? "AI credits used up — {$business}"
+            : "AI credits at {$this->percentUsed}% — {$business}";
 
         $headline = $isMax
-            ? 'Your AI auto-reply limit has been reached.'
-            : "Your AI auto-replies are at {$this->percentUsed}% of your monthly limit.";
+            ? 'Your monthly AI credits have been used up.'
+            : "Your AI credits are at {$this->percentUsed}% of your monthly limit.";
 
         $body = $isMax
-            ? "**{$business}** has used all {$limit} AI auto-replies for this month. "
-              .'Auto-replies are paused until the 1st of next month. You can still reply manually from your inbox.'
-            : "**{$business}** has used {$used} out of {$limit} AI auto-replies this month. "
-              .'Consider upgrading to the **Ultimate** plan for unlimited AI replies.';
+            ? "**{$business}** has used all {$limit} AI credits for this month. "
+              .'AI extraction and auto-replies are paused until the 1st of next month. You can still reply manually from your inbox.'
+            : "**{$business}** has used {$used} out of {$limit} AI credits this month. "
+              .'Consider upgrading to the **Ultimate** plan for more AI credits.';
 
         return (new MailMessage)
             ->subject($subject)

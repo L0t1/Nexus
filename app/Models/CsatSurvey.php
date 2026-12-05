@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class CsatSurvey extends Model
 {
+    use BelongsToMerchant;
+
     protected $fillable = [
         'merchant_id', 'order_id', 'contact_id', 'conversation_id',
         'rating', 'feedback', 'status', 'token', 'sent_at', 'completed_at',

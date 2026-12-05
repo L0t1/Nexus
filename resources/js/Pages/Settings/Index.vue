@@ -28,6 +28,14 @@
               <input v-model="profileForm.city" :class="['input-premium', profileForm.errors.city ? 'border-accent-rose/50 focus:border-accent-rose' : '']" />
               <p v-if="profileForm.errors.city" class="mt-1 text-xs text-accent-rose">{{ profileForm.errors.city }}</p>
             </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('settings.timezone') }}</label>
+              <select v-model="profileForm.timezone" class="input-premium">
+                <option v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</option>
+              </select>
+              <p class="mt-1 text-xs text-nexus-500">{{ $t('settings.timezoneHelp') }}</p>
+              <p v-if="profileForm.errors.timezone" class="mt-1 text-xs text-accent-rose">{{ profileForm.errors.timezone }}</p>
+            </div>
           </div>
           <div class="pt-2"><button type="submit" :disabled="profileForm.processing" class="btn-primary">{{ $t('settings.saveProfile') }}</button></div>
         </form>
@@ -48,6 +56,11 @@
               <input v-model="accountForm.email" type="email" :class="['input-premium', accountForm.errors.email ? 'border-accent-rose/50 focus:border-accent-rose' : '']" />
               <p v-if="accountForm.errors.email" class="mt-1 text-xs text-accent-rose">{{ accountForm.errors.email }}</p>
             </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('settings.currentPassword') }}</label>
+            <input v-model="accountForm.current_password" type="password" autocomplete="current-password" :class="['input-premium sm:w-1/2', accountForm.errors.current_password ? 'border-accent-rose/50 focus:border-accent-rose' : '']" />
+            <p v-if="accountForm.errors.current_password" class="mt-1 text-xs text-accent-rose">{{ accountForm.errors.current_password }}</p>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -76,6 +89,7 @@
         <div :class="['transition-all duration-500', !hasMultiAgent ? 'opacity-20 pointer-events-none blur-[2px] select-none' : '']">
           <div class="px-6 py-4 border-b border-white/[0.04] flex items-center justify-between">
             <div><h3 class="text-sm font-semibold text-nexus-200">{{ $t('settings.teamManagement') }}</h3><p class="text-xs text-nexus-500 mt-0.5">{{ $t('settings.inviteAgents') }}</p></div>
+            <div v-if="teamLimit" class="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-white/5 text-nexus-400">{{ teamCount }}/{{ teamLimit }}</div>
           </div>
           <div class="p-6">
             <form @submit.prevent="inviteAgent" novalidate class="space-y-4 mb-6">
@@ -123,75 +137,15 @@
 
       <!-- Channels -->
       <div class="glass gradient-border rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-white/[0.04] flex items-center justify-between">
+        <div class="px-6 py-5 flex items-center justify-between gap-4">
           <div>
             <h3 class="text-sm font-semibold text-nexus-200">{{ $t('settings.channelIntegration') }}</h3>
             <p class="text-xs text-nexus-500 mt-1">{{ $t('settings.channelDesc') }}</p>
+            <p class="text-xs text-nexus-400 mt-2">{{ $t('settings.channelsConnected', { count: channelCount }) }}</p>
           </div>
-          <div v-if="!hasAllChannels" class="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md" :class="channels.length > 0 ? 'bg-accent-amber/10 text-accent-amber' : 'bg-white/5 text-nexus-500'">
-            {{ channels.length }}/1 {{ $t('settings.channel') }}
-          </div>
-          <div v-else class="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-accent-emerald/10 text-accent-emerald">
-            {{ $t('settings.unlimitedChannels') }}
-          </div>
-        </div>
-        
-        <div class="p-6 space-y-6">
-          <!-- Active Channels List -->
-          <div v-if="channels.length > 0" class="space-y-3">
-            <h4 class="text-[10px] font-bold text-nexus-500 uppercase tracking-widest px-1">Active Connections</h4>
-            <div v-for="channel in channels" :key="channel.id" class="flex items-center justify-between p-4 rounded-xl bg-white/[0.02] border border-white/[0.05] hover:bg-white/[0.04] transition-all group">
-              <div class="flex items-center gap-3">
-                <PlatformIcon :platform="channel.platform" class="w-5 h-5" />
-                <div>
-                  <div class="text-sm font-semibold text-nexus-200">{{ channel.label }}</div>
-                  <div class="text-[10px] text-nexus-500 mt-0.5 uppercase tracking-tighter">{{ channel.platform }} · ID: {{ channel.external_id }}</div>
-                </div>
-              </div>
-              <button @click="disconnectChannel(channel)" class="text-xs text-nexus-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all px-2 py-1 rounded-lg">
-                {{ $t('common.disconnect') }}
-              </button>
-            </div>
-          </div>
-
-          <div v-else class="text-center py-6 border-2 border-dashed border-white/[0.05] rounded-2xl">
-            <p class="text-xs text-nexus-500 italic">No channels connected yet. Connect your first page below.</p>
-          </div>
-
-          <!-- Connection Buttons -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <!-- Meta (FB/IG) -->
-            <div class="relative">
-              <div v-if="limitReached" class="absolute inset-0 z-10 glass-strong backdrop-blur-md rounded-xl flex flex-col items-center justify-center p-4 text-center border border-white/10">
-                <button @click="$inertia.visit('/subscription')" class="text-[10px] text-accent-cyan font-bold hover:underline">UPGRADE TO ADD MORE</button>
-              </div>
-              <a href="/auth/meta" :class="['flex flex-col items-center justify-center p-5 rounded-2xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition-all group', limitReached ? 'opacity-30 grayscale' : '']">
-                <div class="flex -space-x-1 mb-3">
-                  <PlatformIcon platform="facebook" class="w-6 h-6 group-hover:scale-110 transition-transform" />
-                  <PlatformIcon platform="instagram" class="w-6 h-6 group-hover:scale-110 transition-transform" />
-                </div>
-                <div class="text-xs font-bold text-nexus-200">Facebook / Instagram</div>
-                <div class="text-[10px] text-nexus-500 mt-1">Connect your Pages</div>
-              </a>
-            </div>
-
-            <!-- WhatsApp -->
-            <div class="relative">
-              <div v-if="limitReached" class="absolute inset-0 z-10 glass-strong backdrop-blur-md rounded-xl flex flex-col items-center justify-center p-4 text-center border border-white/10">
-                <button @click="$inertia.visit('/subscription')" class="text-[10px] text-accent-violet font-bold hover:underline">UPGRADE TO ADD MORE</button>
-              </div>
-              <button @click="launchWhatsAppSignup" :disabled="waConnecting" :class="['w-full flex flex-col items-center justify-center p-5 rounded-2xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition-all group', limitReached ? 'opacity-30 grayscale' : '']">
-                <PlatformIcon platform="whatsapp" class="w-6 h-6 mb-3 group-hover:scale-110 transition-transform" />
-                <div class="text-xs font-bold text-nexus-200">WhatsApp Business</div>
-                <div class="text-[10px] text-nexus-500 mt-1">{{ waConnecting ? 'Connecting...' : 'Connect your Number' }}</div>
-              </button>
-            </div>
-          </div>
-          
-          <div v-if="waError" class="text-center text-xs text-red-400 mt-2">{{ waError }}</div>
+          <Link href="/channels" class="btn-primary text-xs whitespace-nowrap">{{ $t('settings.manageChannels') }}</Link>
         </div>
       </div>
-
       <!-- Appearance -->
       <div class="glass rounded-2xl overflow-hidden">
         <div class="px-6 py-4 border-b border-white/[0.04]"><h3 class="text-sm font-semibold text-nexus-200">{{ $t('settings.appearance') }}</h3></div>
@@ -229,7 +183,7 @@
         <div class="px-6 py-4 border-b border-white/[0.04]"><h3 class="text-sm font-semibold text-nexus-200">{{ $t('settings.subscription') }}</h3></div>
         <div class="p-6">
           <div class="flex items-center justify-between">
-            <div><div class="text-xs text-nexus-500">{{ $t('settings.currentPlan') }}</div><div class="text-lg font-bold text-gradient capitalize mt-0.5">{{ merchant?.subscription_tier || 'Starter' }}</div></div>
+            <div><div class="text-xs text-nexus-500">{{ $t('settings.currentPlan') }}</div><div class="text-lg font-bold text-gradient capitalize mt-0.5">{{ auth?.merchant?.plan_name || 'Starter' }}</div></div>
             <button @click="$inertia.visit('/subscription')" class="btn-secondary text-xs">{{ $t('common.upgrade') }} →</button>
           </div>
         </div>
@@ -239,10 +193,9 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from 'vue';
-import { usePage, useForm, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { usePage, useForm, router, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import PlatformIcon from '@/Components/PlatformIcon.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import { useTheme } from '@/composables/useTheme.js';
 import { useI18n } from '@/i18n/index.js';
@@ -254,25 +207,20 @@ const availableLocales = getAvailableLocales();
 const page = usePage();
 const auth = computed(() => page.props.auth);
 const merchant = computed(() => page.props.merchant);
-const channels = computed(() => merchant.value?.channels || []);
 const agents = computed(() => page.props.agents || []);
-const hasMultiAgent = computed(() => merchant.value?.features?.includes('priority_inbox'));
-
-const waConnecting = ref(false);
-const waError = ref('');
-
-// Channel gating: Starter = 1 channel, Pro/Ultimate = all
-const hasAllChannels = computed(() => merchant.value?.features?.includes('all_channels'));
-const limitReached = computed(() => !hasAllChannels.value && channels.value.length >= 1);
-
+const channelCount = computed(() => page.props.channelCount || 0);
+const timezones = computed(() => page.props.timezones || []);
+const teamLimit = computed(() => page.props.teamLimit);
+const teamCount = computed(() => page.props.teamCount || 1);
+const hasMultiAgent = computed(() => auth.value?.merchant?.features?.includes('team'));
 const agentToDelete = ref(null);
 
-const profileForm = useForm({ business_name: merchant.value?.business_name || '', phone: merchant.value?.phone || '', country: merchant.value?.country || '', city: merchant.value?.city || '' });
-const accountForm = useForm({ name: auth.value?.user?.name || '', email: auth.value?.user?.email || '', password: '', password_confirmation: '' });
+const profileForm = useForm({ business_name: merchant.value?.business_name || '', phone: merchant.value?.phone || '', country: merchant.value?.country || '', city: merchant.value?.city || '', timezone: merchant.value?.timezone || auth.value?.merchant?.timezone || 'Europe/Belgrade' });
+const accountForm = useForm({ name: auth.value?.user?.name || '', email: auth.value?.user?.email || '', current_password: '', password: '', password_confirmation: '' });
 const agentForm = useForm({ name: '', email: '', password: '' });
 
 function saveProfile() { profileForm.put('/settings/profile', { preserveScroll: true }); }
-function saveAccount() { accountForm.put('/settings/account', { preserveScroll: true }); }
+function saveAccount() { accountForm.put('/settings/account', { preserveScroll: true, onSuccess: () => accountForm.reset('current_password', 'password', 'password_confirmation') }); }
 
 function inviteAgent() {
   agentForm.post('/settings/agents', {
@@ -294,85 +242,4 @@ function executeRemoveAgent() {
   }
 }
 
-function disconnectChannel(channel) {
-  const url = channel.platform === 'whatsapp' ? '/auth/whatsapp' : '/auth/meta';
-  router.delete(url, {
-    data: { channel_id: channel.id },
-    preserveScroll: true
-  });
-}
-
-// ─── WhatsApp Embedded Signup ─────────────────────────────────────────────────
-
-onMounted(() => {
-  // Load Facebook JS SDK
-  if (!document.getElementById('facebook-jssdk')) {
-    const script = document.createElement('script');
-    script.id = 'facebook-jssdk';
-    script.src = 'https://connect.facebook.net/en_US/sdk.js';
-    script.async = true;
-    script.defer = true;
-    document.body.appendChild(script);
-  }
-
-  window.fbAsyncInit = function () {
-    FB.init({
-      appId: page.props.metaAppId,
-      autoLogAppEvents: true,
-      xfbml: true,
-      version: 'v19.0',
-    });
-  };
-
-  // Listen for the Embedded Signup message from the Meta popup
-  window.addEventListener('message', handleWhatsAppMessage);
-});
-
-function launchWhatsAppSignup() {
-  waError.value = '';
-  waConnecting.value = true;
-
-  FB.login(
-    (response) => {
-      if (response.authResponse?.code) {
-        sendWhatsAppCode(response.authResponse.code);
-      } else {
-        waConnecting.value = false;
-        waError.value = 'Authorization was cancelled.';
-      }
-    },
-    {
-      config_id: page.props.metaWhatsappConfigId,
-      response_type: 'code',
-      override_default_response_type: true,
-      extras: { setup: {} },
-    }
-  );
-}
-
-function handleWhatsAppMessage(event) {
-  if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') return;
-  try {
-    const data = JSON.parse(event.data);
-    if (data.type === 'WA_EMBEDDED_SIGNUP' && data.event === 'FINISH') {
-      if (data.data?.phone_number_id) {
-        sendWhatsAppCode(null, data.data.phone_number_id, data.data.waba_id);
-      }
-    }
-  } catch {}
-}
-
-function sendWhatsAppCode(code, phoneNumberId = null, wabaId = null) {
-  router.post('/auth/whatsapp/callback',
-    { code, phone_number_id: phoneNumberId, waba_id: wabaId },
-    {
-      preserveScroll: true,
-      onSuccess: () => { waConnecting.value = false; },
-      onError: (errors) => {
-        waConnecting.value = false;
-        waError.value = errors.error || 'Failed to connect WhatsApp.';
-      },
-    }
-  );
-}
 </script>

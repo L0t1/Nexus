@@ -43,7 +43,7 @@ class ContactController extends Controller
 
     public function show(Request $request, Contact $contact): Response
     {
-        abort_unless($contact->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($contact->belongsToMerchant($request->user()->merchant), 403);
 
         $contact->load([
             'conversations' => fn ($q) => $q->latest()->take(5),
@@ -62,7 +62,7 @@ class ContactController extends Controller
 
     public function update(Request $request, Contact $contact): RedirectResponse
     {
-        abort_unless($contact->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($contact->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'name' => 'nullable|string|max:255',
@@ -81,7 +81,7 @@ class ContactController extends Controller
 
     public function destroy(Request $request, Contact $contact): RedirectResponse
     {
-        abort_unless($contact->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($contact->belongsToMerchant($request->user()->merchant), 403);
 
         $contact->delete();
 

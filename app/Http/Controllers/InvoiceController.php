@@ -8,13 +8,14 @@ use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class InvoiceController extends Controller
 {
     public function generate(Request $request, Order $order): RedirectResponse
     {
         $merchant = $request->user()->merchant;
-        abort_unless($order->merchant_id === $merchant->id, 403);
+        abort_unless($order->belongsToMerchant($merchant), 403);
 
         // Check if invoice already exists
         $existing = Invoice::where('order_id', $order->id)->first();
@@ -58,9 +59,9 @@ class InvoiceController extends Controller
     /**
      * Render invoice as an HTML page (printable/PDF-ready).
      */
-    public function show(Request $request, Invoice $invoice): \Inertia\Response
+    public function show(Request $request, Invoice $invoice): Response
     {
-        abort_unless($invoice->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($invoice->belongsToMerchant($request->user()->merchant), 403);
         $invoice->load('order');
 
         return Inertia::render('Invoices/Show', [
@@ -71,7 +72,7 @@ class InvoiceController extends Controller
     /**
      * List all invoices for the merchant.
      */
-    public function index(Request $request): \Inertia\Response
+    public function index(Request $request): Response
     {
         $merchant = $request->user()->merchant;
 

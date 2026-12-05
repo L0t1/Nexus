@@ -28,7 +28,7 @@
             <div class="flex-1 min-w-0">
               <div class="text-sm font-semibold text-nexus-100 truncate">{{ page.name }}</div>
               <div class="text-xs text-nexus-500 font-mono mt-0.5">ID: {{ page.id }}</div>
-              <div v-if="page.instagram_business_account" class="text-xs text-purple-400 mt-0.5">✓ Instagram Business connected</div>
+              <div v-if="page.has_instagram" class="text-xs text-purple-400 mt-0.5">+ Instagram{{ page.instagram_username ? " @" + page.instagram_username : "" }}</div>
             </div>
             <div v-if="form.processing && form.page_id === page.id" class="w-5 h-5 rounded-full border-2 border-nexus-500 border-t-transparent animate-spin flex-shrink-0" />
             <svg v-else class="w-4 h-4 text-nexus-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

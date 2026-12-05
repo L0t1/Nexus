@@ -1,24 +1,33 @@
 <?php
 
 use App\Http\Controllers\Api\WebhookController;
+use App\Http\Controllers\Api\WidgetController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | API Routes
 |--------------------------------------------------------------------------
+|
+| Provider webhooks (no session; verified by signature or per-channel
+| secret) and the public website-chat widget API.
+|
 */
 
-// Meta Webhook endpoints (no session auth — verified by HMAC signature)
-// Rate-limited to absorb bursts while blocking floods
-Route::prefix('webhooks')->middleware('throttle:300,1')->group(function () {
+Route::prefix('webhooks')->middleware('throttle:webhooks')->group(function () {
     Route::get('/meta', [WebhookController::class, 'verify']);
-    Route::post('/meta', [WebhookController::class, 'receive']);
+    Route::post('/meta', [WebhookController::class, 'receive'])->name('webhooks.meta');
+    // Older Meta apps were configured with a separate WhatsApp URL.
     Route::get('/whatsapp', [WebhookController::class, 'verify']);
-    Route::post('/whatsapp', [WebhookController::class, 'whatsapp']);
+    Route::post('/whatsapp', [WebhookController::class, 'receive']);
+
+    Route::post('/telegram/{key}', [WebhookController::class, 'telegram'])->name('webhooks.telegram');
 });
 
-// Authenticated API routes
-Route::middleware('auth:sanctum')->group(function () {
-    // Future: Mobile app API, external integrations
+Route::prefix('widget/{key}')->middleware(['widget.cors', 'throttle:widget'])->group(function () {
+    Route::get('/config', [WidgetController::class, 'config'])->name('widget.config');
+    Route::post('/session', [WidgetController::class, 'session'])->name('widget.session');
+    Route::get('/messages', [WidgetController::class, 'messages'])->name('widget.messages');
+    Route::post('/messages', [WidgetController::class, 'send'])->middleware('throttle:widget-send')->name('widget.send');
+    Route::options('/{any?}', fn () => response()->noContent())->where('any', '.*');
 });

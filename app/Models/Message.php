@@ -13,6 +13,7 @@ class Message extends Model
 
     protected $fillable = [
         'conversation_id',
+        'channel_id',
         'contact_id',
         'user_id',
         'external_message_id',
@@ -24,6 +25,7 @@ class Message extends Model
         'is_ai_processed',
         'is_ai_generated',
         'status',
+        'error',
     ];
 
     protected $casts = [
@@ -43,6 +45,11 @@ class Message extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    public function channel(): BelongsTo
+    {
+        return $this->belongsTo(Channel::class);
     }
 
     public function sender(): BelongsTo

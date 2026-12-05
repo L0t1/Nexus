@@ -38,7 +38,7 @@ class ScheduledMessageController extends Controller
      */
     public function destroy(Request $request, ScheduledMessage $scheduledMessage): RedirectResponse
     {
-        abort_unless($scheduledMessage->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($scheduledMessage->belongsToMerchant($request->user()->merchant), 403);
         abort_unless($scheduledMessage->status === 'pending', 422, 'Only pending messages can be cancelled.');
 
         $scheduledMessage->update(['status' => 'cancelled']);
@@ -100,7 +100,7 @@ class ScheduledMessageController extends Controller
      */
     public function toggleSequence(Request $request, FollowUpSequence $sequence): RedirectResponse
     {
-        abort_unless($sequence->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($sequence->belongsToMerchant($request->user()->merchant), 403);
 
         $sequence->update(['is_active' => ! $sequence->is_active]);
 
@@ -114,7 +114,7 @@ class ScheduledMessageController extends Controller
      */
     public function destroySequence(Request $request, FollowUpSequence $sequence): RedirectResponse
     {
-        abort_unless($sequence->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($sequence->belongsToMerchant($request->user()->merchant), 403);
 
         $sequence->logs()->delete();
         $sequence->delete();

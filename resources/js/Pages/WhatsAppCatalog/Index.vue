@@ -64,6 +64,7 @@
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { requestJson } from '@/lib/http';
 const props = defineProps({ products: Array, isConnected: Boolean, catalogId: String, lastSyncAt: String });
 const syncing = ref(false);
 const syncResult = ref(null);
@@ -71,9 +72,8 @@ const newCatalogId = ref('');
 async function syncCatalog() {
   syncing.value = true;
   try {
-    const res = await fetch('/whatsapp-catalog/sync', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content, 'Accept': 'application/json', 'Content-Type': 'application/json' } });
-    syncResult.value = await res.json();
-  } catch (e) { syncResult.value = { success: false, error: e.message }; }
+    syncResult.value = await requestJson('/whatsapp-catalog/sync', { method: 'POST' });
+  } catch (e) { syncResult.value = { success: false, error: e.data?.error || e.message }; }
   syncing.value = false;
 }
 function saveCatalog() { router.post('/whatsapp-catalog/settings', { catalog_id: newCatalogId.value }); }

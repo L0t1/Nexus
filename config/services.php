@@ -45,19 +45,15 @@ return [
         'app_id' => env('META_APP_ID'),
         'app_secret' => env('META_APP_SECRET'),
         'verify_token' => env('META_VERIFY_TOKEN'),
-        'page_token' => env('META_PAGE_TOKEN'),
         'whatsapp_config_id' => env('META_WHATSAPP_CONFIG_ID'),
+        // Meta retires each Graph API version about two years after release.
+        'graph_version' => env('META_GRAPH_VERSION', 'v26.0'),
     ],
 
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
         'chat_model' => env('OPENAI_CHAT_MODEL', 'gpt-4.1-mini'),
         'extraction_model' => env('OPENAI_EXTRACTION_MODEL', 'gpt-4.1-nano'),
-    ],
-
-    'whatsapp' => [
-        'token' => env('WHATSAPP_TOKEN'),
-        'phone_id' => env('WHATSAPP_PHONE_ID'),
     ],
 
 ];

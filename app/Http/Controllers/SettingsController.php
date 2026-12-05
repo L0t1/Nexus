@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\Entitlements;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\Permission\Models\Role;
 
 class SettingsController extends Controller
 {
@@ -17,14 +20,13 @@ class SettingsController extends Controller
         $merchant = $request->user()->merchant;
 
         return Inertia::render('Settings/Index', [
-            'merchant' => array_merge($merchant->toArray(), [
-                'meta_credentials' => $merchant->meta_credentials ?? [],
-                'channels' => $merchant->channels()->orderBy('platform')->get(),
-            ]),
+            'merchant' => $merchant->only(['id', 'business_name', 'phone', 'email', 'country', 'city', 'address', 'timezone', 'default_currency']),
+            'channelCount' => $merchant->channels()->where('is_active', true)->count(),
+            'timezones' => \DateTimeZone::listIdentifiers(),
             'user' => $request->user()->only('id', 'name', 'email'),
             'agents' => User::role('agent')->where('merchant_id', $merchant->id)->get(['id', 'name', 'email', 'created_at']),
-            'metaAppId' => config('services.meta.app_id'),
-            'metaWhatsappConfigId' => config('services.meta.whatsapp_config_id'),
+            'teamLimit' => $merchant->entitlements()->limit('team_members'),
+            'teamCount' => $merchant->entitlements()->teamCount(),
         ]);
     }
 
@@ -32,10 +34,16 @@ class SettingsController extends Controller
     {
         $merchant = $request->user()->merchant;
 
+        if (! $merchant->entitlements()->canAddTeamMember()) {
+            $limit = $merchant->entitlements()->limit('team_members');
+
+            return back()->withErrors(['email' => "Your plan includes {$limit} team members. Remove someone or upgrade to add more."]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:8',
+            'password' => ['required', 'string', Rules\Password::defaults()],
         ]);
 
         $user = User::create([
@@ -45,7 +53,8 @@ class SettingsController extends Controller
             'merchant_id' => $merchant->id,
         ]);
 
-        $user->assignRole('agent');
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->assignRole(Role::findOrCreate('agent', 'web'));
 
         ActivityLog::record($merchant->id, 'agent.invited', "Invited new agent: {$user->name}.", 'User', $user->id, ['name' => $user->name]);
 
@@ -56,9 +65,8 @@ class SettingsController extends Controller
     {
         $merchant = $request->user()->merchant;
 
-        if ($agent->merchant_id !== $merchant->id) {
-            abort(403);
-        }
+        // Only staff of this merchant, never the owner.
+        abort_unless((int) $agent->merchant_id === (int) $merchant->id && (int) $agent->id !== (int) $merchant->user_id, 404);
 
         ActivityLog::record($merchant->id, 'agent.removed', "Removed agent: {$agent->name}.", 'User', $agent->id, ['name' => $agent->name]);
         $agent->delete();
@@ -68,8 +76,12 @@ class SettingsController extends Controller
 
     public function subscription(Request $request): Response
     {
+        $merchant = $request->user()->merchant;
+
         return Inertia::render('Subscription/Index', [
-            'merchant' => $request->user()->merchant,
+            'plan' => $merchant->entitlements()->toArray(),
+            'plans' => Entitlements::catalogue(),
+            'salesEmail' => config('plans.sales_email'),
         ]);
     }
 
@@ -83,6 +95,8 @@ class SettingsController extends Controller
             'email' => 'nullable|email|max:255',
             'city' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:500',
+            'country' => 'nullable|string|max:100',
+            'timezone' => ['nullable', 'string', 'timezone:all'],
         ]);
 
         $merchant->update($validated);
@@ -93,33 +107,34 @@ class SettingsController extends Controller
 
     public function updateAccount(Request $request): RedirectResponse
     {
+        $user = $request->user();
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,'.$request->user()->id,
+            'email' => 'required|email|max:255|unique:users,email,'.$user->id,
+            'current_password' => 'nullable|required_with:password|current_password',
+            'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $request->user()->update($validated);
-        ActivityLog::record($request->user()->merchant_id, 'settings.account_updated', 'Updated personal account settings.');
+        $user->fill(['name' => $validated['name'], 'email' => $validated['email']]);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+
+        if (! empty($validated['password'])) {
+            $user->password = Hash::make($validated['password']);
+        }
+
+        $emailChanged = $user->isDirty('email');
+        $user->save();
+
+        if ($emailChanged) {
+            $user->sendEmailVerificationNotification();
+        }
+
+        ActivityLog::record($user->merchant->id, 'settings.account_updated', 'Updated personal account settings.');
 
         return back()->with('success', 'Account updated.');
-    }
-
-    public function updateChannels(Request $request): RedirectResponse
-    {
-        $merchant = $request->user()->merchant;
-
-        // WhatsApp only — Facebook/Instagram are connected via OAuth
-        $validated = $request->validate([
-            'whatsapp_phone_id' => 'nullable|string|max:64',
-            'whatsapp_token' => 'nullable|string|max:512',
-        ]);
-
-        // Merge with existing so OAuth-saved FB/IG tokens are never wiped
-        $existing = $merchant->meta_credentials ?? [];
-        $merchant->update([
-            'meta_credentials' => array_merge($existing, array_filter($validated)),
-        ]);
-
-        return back()->with('success', 'Channel settings saved.');
     }
 }

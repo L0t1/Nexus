@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AutoTagRule extends Model
 {
+    use BelongsToMerchant;
+
     protected $fillable = [
         'merchant_id',
         'tag_id',

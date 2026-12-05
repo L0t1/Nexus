@@ -33,12 +33,16 @@ class ReplyTemplateController extends Controller
     public function search(Request $request): JsonResponse
     {
         $merchant = $request->user()->merchant;
-        $query = $request->input('q', '');
+        $query = trim((string) $request->input('q', ''));
+        $like = '%'.addcslashes($query, '%_').'%';
 
+        // The OR is grouped so it can never widen the merchant constraint.
         $templates = $merchant->replyTemplates()
-            ->when($query, function ($q) use ($query) {
-                $q->where('shortcut', 'like', "%{$query}%")
-                    ->orWhere('name', 'like', "%{$query}%");
+            ->when($query !== '', function ($q) use ($like) {
+                $q->where(function ($w) use ($like) {
+                    $w->where('shortcut', 'like', $like)
+                        ->orWhere('name', 'like', $like);
+                });
             })
             ->orderByDesc('usage_count')
             ->take(10)
@@ -71,7 +75,7 @@ class ReplyTemplateController extends Controller
      */
     public function update(Request $request, ReplyTemplate $template): RedirectResponse
     {
-        abort_unless($template->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($template->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'shortcut' => 'required|string|max:50|regex:/^\/[a-z0-9_]+$/',
@@ -90,7 +94,7 @@ class ReplyTemplateController extends Controller
      */
     public function destroy(Request $request, ReplyTemplate $template): RedirectResponse
     {
-        abort_unless($template->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($template->belongsToMerchant($request->user()->merchant), 403);
 
         $template->delete();
 
@@ -102,7 +106,7 @@ class ReplyTemplateController extends Controller
      */
     public function use(Request $request, ReplyTemplate $template): JsonResponse
     {
-        abort_unless($template->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($template->belongsToMerchant($request->user()->merchant), 403);
 
         $template->increment('usage_count');
 

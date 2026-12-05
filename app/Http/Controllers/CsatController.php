@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SendOutboundMessage;
 use App\Models\ActivityLog;
 use App\Models\CsatSurvey;
-use App\Models\Message;
 use App\Models\Order;
+use App\Services\OutboundMessageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -64,7 +63,7 @@ class CsatController extends Controller
     public function send(Request $request, Order $order): RedirectResponse
     {
         $merchant = $request->user()->merchant;
-        abort_unless($order->merchant_id === $merchant->id, 403);
+        abort_unless($order->belongsToMerchant($merchant), 403);
 
         // Ensure order is delivered before sending CSAT
         if ($order->fulfillment_status !== 'delivered') {
@@ -99,17 +98,9 @@ class CsatController extends Controller
                 ? "Faleminderit që zgjodhët {$merchant->business_name}! Do të vlerësonim shumë reagimin tuaj për porosinë tuaj të fundit: {$link}"
                 : "Thank you for choosing {$merchant->business_name}! We would greatly appreciate your feedback on your recent order: {$link}";
 
-            $message = Message::create([
-                'merchant_id' => $merchant->id,
-                'conversation_id' => $conversation->id,
-                'contact_id' => $conversation->contact_id,
-                'direction' => 'outbound',
-                'body' => $body,
-                'type' => 'text',
-                'status' => 'queued',
-            ]);
-
-            SendOutboundMessage::dispatch($message, $conversation);
+            if ($conversation) {
+                app(OutboundMessageService::class)->send($conversation, $body, $request->user());
+            }
         }
 
         ActivityLog::record($merchant->id, 'csat.sent', "CSAT survey sent for order {$order->order_number}.", 'CsatSurvey', $survey->id, [

@@ -56,7 +56,7 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product)
     {
-        abort_unless($product->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($product->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -90,7 +90,7 @@ class ProductController extends Controller
 
     public function destroy(Request $request, Product $product)
     {
-        abort_unless($product->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($product->belongsToMerchant($request->user()->merchant), 403);
 
         ActivityLog::record($request->user()->merchant_id, 'product.deleted', "Deleted product: {$product->name}.", 'Product', $product->id, ['name' => $product->name]);
         $product->delete();

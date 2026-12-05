@@ -2,112 +2,113 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Channels\Meta\MetaWebhookProcessor;
+use App\Channels\Telegram\TelegramWebhookProcessor;
 use App\Http\Controllers\Controller;
-use App\Services\MessageProcessor;
+use App\Models\Channel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
 
 class WebhookController extends Controller
 {
-    public function __construct(
-        private MessageProcessor $processor
-    ) {}
-
     /**
-     * Meta Webhook Verification (GET)
+     * Meta webhook verification handshake (GET).
      */
-    public function verify(Request $request): mixed
+    public function verify(Request $request): Response
     {
         $verifyToken = config('services.meta.verify_token');
 
-        // Guard: if token is not configured, refuse all verification requests
-        // (prevents null === null bypass when META_VERIFY_TOKEN is missing)
         if (! $verifyToken) {
             Log::critical('META_VERIFY_TOKEN is not configured. Webhook verification refused.');
 
-            return response('Server misconfiguration', 500);
+            return response('Webhook verification is not configured.', 503);
         }
 
-        if ($request->input('hub_mode') === 'subscribe'
-            && hash_equals($verifyToken, (string) $request->input('hub_verify_token', ''))) {
-            return response($request->input('hub_challenge'), 200);
+        // PHP turns "hub.mode" into "hub_mode".
+        if ($request->query('hub_mode') === 'subscribe'
+            && hash_equals($verifyToken, (string) $request->query('hub_verify_token', ''))) {
+            return response((string) $request->query('hub_challenge'), 200)->header('Content-Type', 'text/plain');
         }
 
         return response('Forbidden', 403);
     }
 
     /**
-     * Meta Webhook Receiver (POST) — handles IG, FB, WA messages
+     * Meta webhook events (Messenger, Instagram, WhatsApp). One endpoint
+     * serves all three; /whatsapp is kept for apps configured earlier.
      */
-    public function receive(Request $request): JsonResponse
+    public function receive(Request $request, MetaWebhookProcessor $processor): JsonResponse
     {
-        $payload = $request->all();
+        $secret = config('services.meta.app_secret');
 
-        Log::info('Meta webhook received', [
-            'object' => $payload['object'] ?? 'unknown',
-            'entry_count' => count($payload['entry'] ?? []),
-        ]);
+        if (! $secret) {
+            Log::critical('META_APP_SECRET is not configured. Meta webhooks are refused.');
 
-        // Validate signature
-        $signature = $request->header('X-Hub-Signature-256');
-        if (! $this->validateSignature($request->getContent(), $signature)) {
-            Log::warning('Invalid webhook signature');
+            return response()->json(['error' => 'Webhook signature cannot be verified.'], 503);
+        }
+
+        if (! $this->validMetaSignature($request->getContent(), $request->header('X-Hub-Signature-256'), $secret)) {
+            Log::warning('Invalid Meta webhook signature');
 
             return response()->json(['error' => 'Invalid signature'], 403);
         }
 
-        // Process the webhook payload
-        try {
-            $this->processor->processWebhook($payload);
-        } catch (\Exception $e) {
-            Log::error('Webhook processing failed', ['error' => $e->getMessage()]);
+        $payload = json_decode($request->getContent(), true);
+        if (! is_array($payload)) {
+            return response()->json(['error' => 'Invalid payload'], 400);
         }
 
-        // Always return 200 to Meta
+        try {
+            $stats = $processor->process($payload);
+            Log::info('Meta webhook processed', ['object' => $payload['object'] ?? null] + $stats);
+        } catch (\Throwable $e) {
+            // Returning 500 makes Meta retry; ingestion is idempotent.
+            report($e);
+
+            return response()->json(['error' => 'Processing failed'], 500);
+        }
+
         return response()->json(['status' => 'received']);
     }
 
     /**
-     * WhatsApp Cloud API Webhook
+     * Telegram bot updates. Each bot has its own URL key, and Telegram echoes
+     * the per-bot secret set with setWebhook in a header.
      */
-    public function whatsapp(Request $request): JsonResponse
+    public function telegram(Request $request, string $key, TelegramWebhookProcessor $processor): JsonResponse
     {
-        // Validate HMAC signature (same secret as Meta)
-        $signature = $request->header('X-Hub-Signature-256');
-        if (! $this->validateSignature($request->getContent(), $signature)) {
-            Log::warning('Invalid WhatsApp webhook signature');
+        $channel = Channel::withoutGlobalScopes()
+            ->where('platform', 'telegram')
+            ->where('webhook_key', $key)
+            ->where('is_active', true)
+            ->first();
 
-            return response()->json(['error' => 'Invalid signature'], 403);
+        $expected = $channel?->credentials['webhook_secret'] ?? null;
+        $given = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+
+        if (! $channel || ! $expected || ! hash_equals($expected, $given)) {
+            return response()->json(['error' => 'Forbidden'], 403);
         }
 
-        $payload = $request->all();
+        try {
+            $processor->process($channel, $request->json()->all());
+        } catch (\Throwable $e) {
+            report($e);
 
-        Log::info('WhatsApp webhook received', [
-            'entry_count' => count($payload['entry'] ?? []),
-        ]);
-
-        if (isset($payload['entry'])) {
-            foreach ($payload['entry'] as $entry) {
-                foreach ($entry['changes'] ?? [] as $change) {
-                    if ($change['field'] === 'messages') {
-                        $this->processor->processWhatsAppMessage($change['value']);
-                    }
-                }
-            }
+            return response()->json(['error' => 'Processing failed'], 500);
         }
 
-        return response()->json(['status' => 'received']);
+        return response()->json(['ok' => true]);
     }
 
-    private function validateSignature(string $payload, ?string $signature): bool
+    private function validMetaSignature(string $payload, ?string $signature, string $secret): bool
     {
-        if (! $signature) {
+        if (! $signature || ! str_starts_with($signature, 'sha256=')) {
             return false;
         }
-        $secret = config('services.meta.app_secret');
-        $expected = 'sha256='.hash_hmac('sha256', $payload, $secret);
 
-        return hash_equals($expected, $signature);
+        return hash_equals('sha256='.hash_hmac('sha256', $payload, $secret), $signature);
     }
 }

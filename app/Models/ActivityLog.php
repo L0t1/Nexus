@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ActivityLog extends Model
 {
+    use BelongsToMerchant;
+
     protected $fillable = [
         'merchant_id', 'user_id', 'action', 'subject_type',
         'subject_id', 'description', 'metadata', 'ip_address',

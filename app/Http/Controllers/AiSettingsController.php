@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Merchant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,11 +19,13 @@ class AiSettingsController extends Controller
         $settings = $merchant->settings ?? [];
         $aiInfo = $settings['ai_business_info'] ?? [];
 
-        $limit = Merchant::AI_MONTHLY_LIMITS[$merchant->subscription_tier ?? 'starter'] ?? 0;
-        $remaining = $merchant->aiMessagesRemainingAttribute;
+        $entitlements = $merchant->entitlements();
+        $limit = $entitlements->aiCreditsLimit();
+        $remaining = $entitlements->aiCreditsRemaining();
 
         return Inertia::render('Settings/Ai', [
             'ai_enabled' => $merchant->ai_enabled,
+            'ai_extraction_enabled' => $merchant->ai_extraction_enabled !== false,
             'ai_settings' => [
                 'description' => $aiInfo['description'] ?? '',
                 'language' => $aiInfo['language'] ?? 'auto',
@@ -35,7 +36,8 @@ class AiSettingsController extends Controller
                 'faqs' => $aiInfo['faqs'] ?? [],
             ],
             'usage' => [
-                'used' => $merchant->ai_monthly_messages_count,
+                'used' => $entitlements->aiCreditsUsed(),
+                'extra' => (int) $merchant->ai_extra_credits,
                 'limit' => $limit,          // null = unlimited
                 'remaining' => $remaining,       // null = unlimited
             ],

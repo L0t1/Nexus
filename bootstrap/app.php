@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Middleware\CheckFeature;
+use App\Http\Middleware\EnsureEmailIsVerifiedWhenRequired;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLandingLocale;
+use App\Http\Middleware\WidgetCors;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'feature' => CheckFeature::class,
+            'verified.optional' => EnsureEmailIsVerifiedWhenRequired::class,
+            'widget.cors' => WidgetCors::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

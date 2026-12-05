@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Coupon extends Model
 {
+    use BelongsToMerchant;
+
     protected $fillable = [
         'merchant_id', 'code', 'name', 'type', 'value',
         'min_order_amount', 'max_discount_amount',

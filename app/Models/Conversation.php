@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\Platform;
+use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Conversation extends Model
 {
-    use HasFactory, SoftDeletes;
+    use BelongsToMerchant, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'merchant_id',
@@ -23,6 +25,7 @@ class Conversation extends Model
         'subject',
         'last_message_preview',
         'last_message_at',
+        'last_inbound_at',
         'is_unread',
         'unread_count',
         'labels',
@@ -31,15 +34,11 @@ class Conversation extends Model
     protected $casts = [
         'labels' => 'array',
         'last_message_at' => 'datetime',
+        'last_inbound_at' => 'datetime',
         'is_unread' => 'boolean',
     ];
 
     // ─── Relationships ────────────────────────────
-
-    public function merchant(): BelongsTo
-    {
-        return $this->belongsTo(Merchant::class);
-    }
 
     public function contact(): BelongsTo
     {
@@ -51,7 +50,7 @@ class Conversation extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
-    public function channel()
+    public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
     }
@@ -95,13 +94,66 @@ class Conversation extends Model
 
     public function updateLastMessage(Message $message): void
     {
-        $this->update([
-            'last_message_preview' => str($message->body)->limit(100),
+        if ($message->direction === 'inbound') {
+            $this->recordInbound($message);
+
+            return;
+        }
+
+        $this->forceFill([
+            'last_message_preview' => $this->previewFor($message),
             'last_message_at' => $message->created_at,
-            'is_unread' => $message->direction === 'inbound',
-            'unread_count' => $message->direction === 'inbound'
-                ? $this->unread_count + 1
-                : 0,
-        ]);
+            'is_unread' => false,
+            'unread_count' => 0,
+        ])->save();
+    }
+
+    public function recordInbound(Message $message): void
+    {
+        $this->forceFill([
+            'last_message_preview' => $this->previewFor($message),
+            'last_message_at' => $message->created_at,
+            'last_inbound_at' => $message->created_at,
+            'is_unread' => true,
+            'unread_count' => (int) $this->unread_count + 1,
+        ])->save();
+    }
+
+    /**
+     * Meta only lets a business reply freely within 24 hours of the
+     * customer's last message. Returns null when the channel has no window.
+     *
+     * @return array{open: bool, closes_at: ?string}|null
+     */
+    public function replyWindow(): ?array
+    {
+        $hours = Platform::tryFrom((string) $this->platform)?->replyWindowHours();
+        if ($hours === null) {
+            return null;
+        }
+
+        $closesAt = $this->last_inbound_at?->copy()->addHours($hours);
+
+        return [
+            'open' => $closesAt !== null && $closesAt->isFuture(),
+            'closes_at' => $closesAt?->toISOString(),
+        ];
+    }
+
+    private function previewFor(Message $message): string
+    {
+        if (filled($message->body)) {
+            return (string) str($message->body)->limit(100);
+        }
+
+        return match ($message->type) {
+            'image' => '[Image]',
+            'audio' => '[Voice message]',
+            'video' => '[Video]',
+            'document' => '[Document]',
+            'location' => '[Location]',
+            'sticker' => '[Sticker]',
+            default => '[Message]',
+        };
     }
 }

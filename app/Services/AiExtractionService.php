@@ -57,7 +57,7 @@ class AiExtractionService
                 if ($data && $this->hasUsefulData($data)) {
                     $merchant = $message->conversation?->merchant;
                     if ($merchant) {
-                        $merchant->incrementAiMessageCount();
+                        $merchant->consumeAiCredits(1);
                     }
 
                     $message->update([

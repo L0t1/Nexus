@@ -112,6 +112,13 @@ return [
     |
     */
 
+    /*
+    | When true, users must verify their email address before using the
+    | application. Requires a working mail transport.
+    */
+
+    'require_verified_email' => (bool) env('REQUIRE_EMAIL_VERIFICATION', false),
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

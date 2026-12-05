@@ -12,8 +12,9 @@ php artisan route:cache
 php artisan view:cache
 php artisan storage:link
 
-# Run migrations automatically and seed demo data (safe in production with --force and idempotent seeder)
-php artisan migrate --seed --force
+# Run pending migrations. Never seed here: the demo seeder is for local
+# development only and refuses to run in production.
+php artisan migrate --force
 
 # Fix permissions for the web server after artisan commands ran as root
 chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache

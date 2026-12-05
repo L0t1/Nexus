@@ -17,15 +17,19 @@
 
       <!-- Card -->
       <div class="glass-strong gradient-border rounded-2xl p-8">
+        <div v-if="status" class="mb-5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm text-center" role="status">{{ status }}</div>
         <form @submit.prevent="submit" class="space-y-5">
           <div>
             <label class="block text-xs font-semibold text-nexus-400 mb-2 uppercase tracking-wider">Email</label>
-            <input v-model="form.email" type="email" required autofocus placeholder="admin@nexus.test" class="input-premium" />
+            <input v-model="form.email" type="email" required autofocus autocomplete="email" placeholder="you@business.com" class="input-premium" />
             <p v-if="form.errors.email" class="text-accent-rose text-xs mt-1.5">{{ form.errors.email }}</p>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-nexus-400 mb-2 uppercase tracking-wider">Password</label>
-            <input v-model="form.password" type="password" required placeholder="••••••••" class="input-premium" />
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-xs font-semibold text-nexus-400 uppercase tracking-wider">Password</label>
+              <Link href="/forgot-password" class="text-xs text-nexus-400 hover:text-nexus-300 transition-colors">Forgot password?</Link>
+            </div>
+            <input v-model="form.password" type="password" required autocomplete="current-password" placeholder="••••••••" class="input-premium" />
           </div>
           <button type="submit" :disabled="form.processing" class="btn-primary w-full flex items-center justify-center gap-2">
             <svg v-if="form.processing" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
@@ -44,7 +48,9 @@
 </template>
 
 <script setup>
-import { useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
+
+defineProps({ status: String });
 
 const form = useForm({ email: '', password: '' });
 

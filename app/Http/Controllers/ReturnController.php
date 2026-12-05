@@ -39,7 +39,7 @@ class ReturnController extends Controller
     public function store(Request $request, Order $order): RedirectResponse
     {
         $merchant = $request->user()->merchant;
-        abort_unless($order->merchant_id === $merchant->id, 403);
+        abort_unless($order->belongsToMerchant($merchant), 403);
 
         // Prevent duplicate returns for same order
         if (OrderReturn::where('order_id', $order->id)->exists()) {
@@ -72,7 +72,7 @@ class ReturnController extends Controller
 
     public function updateStatus(Request $request, OrderReturn $return): RedirectResponse
     {
-        abort_unless($return->merchant_id === $request->user()->merchant?->id, 403);
+        abort_unless($return->belongsToMerchant($request->user()->merchant), 403);
 
         $validated = $request->validate([
             'status' => 'required|in:approved,rejected,received,refunded,exchanged',

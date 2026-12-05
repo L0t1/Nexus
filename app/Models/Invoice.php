@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToMerchant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class Invoice extends Model
 {
+    use BelongsToMerchant;
+
     protected $fillable = [
         'merchant_id', 'order_id', 'invoice_number', 'file_path',
         'subtotal', 'tax_amount', 'discount_amount', 'total', 'currency',

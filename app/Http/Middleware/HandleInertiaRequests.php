@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Entitlements;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -29,6 +30,10 @@ class HandleInertiaRequests extends Middleware
     /**
      * Define the props that are shared by default.
      *
+     * Only display data goes to the browser. Credentials, tokens and
+     * internal settings are never shared; plan state comes from
+     * Entitlements so the frontend locks and the backend gates agree.
+     *
      * @see https://inertiajs.com/shared-data
      *
      * @return array<string, mixed>
@@ -37,6 +42,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
         $merchant = $user?->merchant;
+        $entitlements = $merchant?->entitlements();
 
         return [
             ...parent::share($request),
@@ -46,7 +52,9 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'email_verified' => $user->email_verified_at !== null,
                     'roles' => $user->getRoleNames(),
+                    'is_owner' => $merchant !== null && (int) $merchant->user_id === (int) $user->id,
                 ] : null,
                 'merchant' => $merchant ? [
                     'id' => $merchant->id,
@@ -54,18 +62,18 @@ class HandleInertiaRequests extends Middleware
                     'phone' => $merchant->phone,
                     'country' => $merchant->country,
                     'city' => $merchant->city,
-                    'subscription_tier' => $merchant->subscription_tier,
+                    'timezone' => $merchant->timezone(),
+                    'currency' => $merchant->currency(),
+                    'subscription_tier' => $entitlements->effectiveTier(),
+                    'plan_name' => Entitlements::tierConfig($entitlements->effectiveTier())['name'],
                     'logo_path' => $merchant->logo_path,
-                    'features' => $merchant->allowed_features,
-                    'meta_credentials' => [
-                        'facebook_page_id' => ($merchant->meta_credentials ?? [])['facebook_page_id'] ?? null,
-                        'instagram_page_id' => ($merchant->meta_credentials ?? [])['instagram_page_id'] ?? null,
-                        'whatsapp_phone_id' => ($merchant->meta_credentials ?? [])['whatsapp_phone_id'] ?? null,
-                    ],
+                    'features' => $entitlements->features(),
                     'onboarding_completed' => $merchant->onboarding_completed,
                     'subscription_expires_at' => $merchant->subscription_expires_at?->toISOString(),
                 ] : null,
             ],
+
+            'plan' => $merchant ? fn () => $entitlements->toArray() : null,
 
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

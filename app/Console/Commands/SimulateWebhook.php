@@ -2,68 +2,89 @@
 
 namespace App\Console\Commands;
 
-use App\Services\MessageProcessor;
+use App\Channels\ChannelConnector;
+use App\Channels\InboundMessage;
+use App\Channels\Meta\MetaWebhookProcessor;
+use App\Channels\Telegram\TelegramWebhookProcessor;
+use App\Models\Channel;
+use App\Models\Merchant;
+use App\Services\ConversationService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
+/**
+ * Local development only: feeds a customer message through the same code
+ * path a real webhook uses, for a channel the merchant has connected.
+ */
 class SimulateWebhook extends Command
 {
     protected $signature = 'nexus:simulate
-        {--platform=whatsapp : Platform (instagram, whatsapp, facebook)}
-        {--from=+38344123456 : Sender phone or ID}
+        {--merchant= : Merchant id (defaults to the first merchant)}
+        {--platform=webchat : webchat, whatsapp, facebook, instagram or telegram}
+        {--from=38344123456 : Customer id or phone number}
+        {--name=Test Customer : Customer name}
         {--message= : Message text}';
 
-    protected $description = 'Simulate an incoming webhook message for local development';
+    protected $description = 'Simulate an incoming customer message (local development only)';
 
-    public function handle(MessageProcessor $processor): int
-    {
-        $platform = $this->option('platform');
-        $from = $this->option('from');
-        $message = $this->option('message')
-            ?: $this->ask('Message text', 'Dua me porosi ni hoodie, Prishtina rr. UCK nr 5, +383 44 111 222');
+    public function handle(
+        MetaWebhookProcessor $meta,
+        TelegramWebhookProcessor $telegram,
+        ConversationService $conversations,
+        ChannelConnector $connector,
+    ): int {
+        if (app()->environment('production')) {
+            $this->error('This command is disabled in production.');
 
-        $this->info("Simulating {$platform} message from {$from}...");
-        $this->line("Message: {$message}");
-        $this->newLine();
-
-        if ($platform === 'whatsapp') {
-            $payload = [
-                'messages' => [[
-                    'from' => $from,
-                    'id' => 'wamid_sim_'.uniqid(),
-                    'timestamp' => time(),
-                    'type' => 'text',
-                    'text' => ['body' => $message],
-                ]],
-                'contacts' => [[
-                    'wa_id' => $from,
-                    'profile' => ['name' => 'Test Customer'],
-                ]],
-                'metadata' => [
-                    'phone_number_id' => 'sim_phone_id',
-                ],
-            ];
-            $processor->processWhatsAppMessage($payload);
-        } else {
-            $payload = [
-                'object' => $platform === 'instagram' ? 'instagram' : 'page',
-                'entry' => [[
-                    'messaging' => [[
-                        'sender' => ['id' => $from],
-                        'recipient' => ['id' => 'sim_page_id'],
-                        'timestamp' => time(),
-                        'message' => [
-                            'mid' => 'mid_sim_'.uniqid(),
-                            'text' => $message,
-                        ],
-                    ]],
-                ]],
-            ];
-            $processor->processWebhook($payload);
+            return self::FAILURE;
         }
 
-        $this->info('✓ Message processed successfully!');
-        $this->line('Check your Inbox at http://localhost:8000/inbox');
+        $merchant = $this->option('merchant') ? Merchant::find($this->option('merchant')) : Merchant::orderBy('id')->first();
+        if (! $merchant) {
+            $this->error('No merchant found.');
 
-        return Command::SUCCESS;
+            return self::FAILURE;
+        }
+
+        $platform = $this->option('platform');
+        $from = (string) $this->option('from');
+        $name = (string) $this->option('name');
+        $text = $this->option('message') ?: $this->ask('Message text', 'Dua me porosi ni hoodie te zeze M, Prishtina rr. UCK nr 5, 044 111 222');
+
+        $channel = $platform === 'webchat'
+            ? $connector->enableWebChat($merchant)
+            : Channel::withoutGlobalScopes()->where('merchant_id', $merchant->id)->where('platform', $platform)->where('is_active', true)->first();
+
+        if (! $channel) {
+            $this->error("{$merchant->business_name} has no active {$platform} channel. Connect one, or use --platform=webchat.");
+
+            return self::FAILURE;
+        }
+
+        $id = Str::random(12);
+
+        $stored = match ($platform) {
+            'whatsapp' => $meta->process(['object' => 'whatsapp_business_account', 'entry' => [['changes' => [['field' => 'messages', 'value' => [
+                'metadata' => ['phone_number_id' => $channel->external_id],
+                'contacts' => [['wa_id' => $from, 'profile' => ['name' => $name]]],
+                'messages' => [['from' => $from, 'id' => 'wamid.sim'.$id, 'timestamp' => time(), 'type' => 'text', 'text' => ['body' => $text]]],
+            ]]]]]])['messages'] > 0,
+            'facebook', 'instagram' => $meta->process(['object' => $platform === 'facebook' ? 'page' : 'instagram', 'entry' => [['id' => $channel->external_id, 'messaging' => [[
+                'sender' => ['id' => $from], 'recipient' => ['id' => $channel->external_id], 'timestamp' => now()->getTimestampMs(),
+                'message' => ['mid' => 'm_sim'.$id, 'text' => $text],
+            ]]]]])['messages'] > 0,
+            'telegram' => $telegram->process($channel, ['update_id' => random_int(1, PHP_INT_MAX), 'message' => [
+                'message_id' => random_int(1, 1_000_000), 'date' => time(), 'text' => $text,
+                'chat' => ['id' => (int) preg_replace('/\D/', '', $from), 'type' => 'private'],
+                'from' => ['id' => (int) preg_replace('/\D/', '', $from), 'is_bot' => false, 'first_name' => $name],
+            ]]),
+            default => $conversations->ingest(new InboundMessage(
+                channel: $channel, senderId: 'v_sim_'.$from, externalMessageId: 'sim:'.$id, text: $text, senderName: $name,
+            )) !== null,
+        };
+
+        $this->info($stored ? "Message stored for {$merchant->business_name} on {$channel->label}." : 'Nothing was stored.');
+
+        return $stored ? self::SUCCESS : self::FAILURE;
     }
 }

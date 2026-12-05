@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="NEXUS — Chat-to-Cart CRM for E-Commerce & Logistics">
     <meta name="theme-color" content="#0f0f17">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title inertia>NEXUS</title>
 

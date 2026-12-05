@@ -28,6 +28,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Demo data and its well-known password must never reach production.
+        if (app()->environment('production')) {
+            $this->command?->error('Refusing to seed demo data in production.');
+
+            return;
+        }
+
         // ── Seed Guard ────────────────────────────────────
         $existingAdmin = User::where('email', 'admin@nexus.test')->first();
         $forceSeed = env('FORCE_SEED', false);
@@ -69,14 +76,13 @@ class DatabaseSeeder extends Seeder
             'country' => 'XK',
             'city' => 'Prishtina',
             'address' => 'Rr. Agim Ramadani, Nr. 15',
-            'subscription_tier' => 'ultimate',
-            'is_active' => true,
             'onboarding_completed' => true,
             'default_currency' => 'EUR',
             'default_tax_rate' => 18.00,
             'tax_label' => 'VAT',
             'tax_inclusive' => false,
         ]);
+        $merchant->forceFill(['subscription_tier' => 'ultimate', 'is_active' => true])->save();
 
         $admin->update(['merchant_id' => $merchant->id]);
 
