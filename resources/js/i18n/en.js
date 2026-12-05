@@ -217,6 +217,14 @@ export default {
     queueNotice: 'The broadcast will be queued and sent gradually.',
     queuing: 'Queuing Broadcast...',
     send: 'Send Broadcast',
+    audienceSubtitle: 'See how many customers a promotional message would reach, by city, platform and loyalty.',
+    notAvailableTitle: 'Sending broadcasts is not available yet',
+    notAvailableBody: 'WhatsApp only delivers promotional messages outside the 24-hour window as templates approved by Meta, to customers who agreed to receive them. Messenger and Instagram do not allow promotional messages outside that window at all. Nexus does not manage templates or opt-ins yet, so it will not send broadcasts that the platforms would block or that could get your number restricted.',
+    countAudience: 'Count audience',
+    matching: 'Customers matching',
+    reachableNow: 'Wrote in the last 24 hours',
+    reachableHelp: 'Only these can receive a normal message right now.',
+    byPlatform: 'By platform',
   },
 
   // ─── Quick Replies / Templates ────────────────────
@@ -268,9 +276,11 @@ export default {
     triggerNoOrder: 'Customer didn\'t order',
     triggerNoReply: 'Customer didn\'t reply',
     messageLabel: 'Follow-Up Message',
-    messagePlaceholder: 'Hi {customer_name}! We noticed you were interested in our products...',
+    messagePlaceholder: 'Hi {customer_name}! Are you still interested? Reply here and we will prepare your order.',
     availableVars: 'Available',
     create: 'Create Sequence',
+    notSent: 'Not sent',
+    windowHelp: 'WhatsApp, Messenger and Instagram only accept messages within 24 hours of the customer\'s last message, so a follow-up is skipped once that window has closed. Telegram and website chat have no such limit.',
   },
 
   // ─── Coupons ──────────────────────────────────────

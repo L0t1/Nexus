@@ -421,8 +421,10 @@ function scheduleMessage() {
   router.post('/scheduled-messages', {
     conversation_id: props.conversation.id,
     body: scheduleForm.body,
-    scheduled_at: scheduleForm.scheduled_at,
+    // The picker gives local time; send an absolute time so the server's zone doesn't shift it.
+    scheduled_at: scheduleForm.scheduled_at ? new Date(scheduleForm.scheduled_at).toISOString() : '',
   }, {
+    preserveScroll: true,
     onSuccess: () => {
       showScheduleModal.value = false;
       scheduleForm.body = '';

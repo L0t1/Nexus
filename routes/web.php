@@ -233,7 +233,6 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
     // Broadcasts
     Route::middleware('feature:broadcasts')->group(function () {
         Route::get('/broadcasts', [BroadcastController::class, 'index'])->name('broadcasts.index');
-        Route::post('/broadcasts', [BroadcastController::class, 'store'])->name('broadcasts.store');
     });
 
     // Invoices

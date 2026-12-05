@@ -7,6 +7,7 @@ use App\Models\ScheduledMessage;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,6 +25,16 @@ class ScheduledMessageController extends Controller
             'body' => 'required|string|max:5000',
             'scheduled_at' => 'required|date|after:now',
         ]);
+
+        // WhatsApp, Messenger and Instagram refuse replies 24 hours after the
+        // customer's last message: don't accept a time the platform will refuse.
+        $conversation = $merchant->conversations()->findOrFail($validated['conversation_id']);
+        $window = $conversation->replyWindow();
+        if ($window && (! $window['open'] || Carbon::parse($validated['scheduled_at'])->gt(Carbon::parse($window['closes_at'])))) {
+            throw ValidationException::withMessages(['scheduled_at' => $window['open']
+                ? 'This platform only allows replies until '.Carbon::parse($window['closes_at'])->timezone($merchant->timezone())->format('M d, H:i').'. Choose an earlier time.'
+                : 'The 24-hour reply window has closed. You can schedule a message after the customer writes again.']);
+        }
 
         $merchant->scheduledMessages()->create([
             ...$validated,
@@ -53,18 +64,15 @@ class ScheduledMessageController extends Controller
     {
         $merchant = $request->user()->merchant;
 
-        if (! $merchant->hasFeature('ai_chat')) {
-            return redirect('/subscription')->with('error', 'Follow-up sequences require the Ultimate plan.');
-        }
-
         $sequences = $merchant->followUpSequences()
             ->withCount('logs')
             ->latest()
             ->get();
 
-        // Pending scheduled messages
+        // Pending scheduled messages, and recent ones that could not be sent
         $scheduledMessages = $merchant->scheduledMessages()
-            ->where('status', 'pending')
+            ->where(fn ($q) => $q->where('status', 'pending')
+                ->orWhere(fn ($q) => $q->where('status', 'failed')->where('scheduled_at', '>=', now()->subDays(7))))
             ->with(['conversation.contact:id,name,phone', 'creator:id,name'])
             ->orderBy('scheduled_at')
             ->take(20)
@@ -86,7 +94,7 @@ class ScheduledMessageController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:100',
             'message_template' => 'required|string|max:2000',
-            'delay_hours' => 'required|integer|min:1|max:168', // max 1 week
+            'delay_hours' => 'required|integer|min:1|max:168',
             'trigger_condition' => 'required|in:no_order,no_reply',
         ]);
 

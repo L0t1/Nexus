@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -46,3 +47,8 @@ Artisan::command('ai:test', function () {
         $this->error('An exception occurred: '.$e->getMessage());
     }
 })->purpose('Verify OpenAI API configuration and connectivity');
+
+// Delivery of scheduled messages and follow-up sequences. Production runs
+// `php artisan schedule:work` next to the web server (see docker/supervisord.conf).
+Schedule::command('messages:send-scheduled')->everyMinute()->withoutOverlapping(10);
+Schedule::command('followups:run')->everyFiveMinutes()->withoutOverlapping(30);

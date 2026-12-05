@@ -217,6 +217,14 @@ export default {
     queueNotice: 'Transmetimi do të futet në radhë dhe do të dërgohet gradualisht.',
     queuing: 'Duke u futur në radhë...',
     send: 'Dërgo Transmetimin',
+    audienceSubtitle: 'Shihni sa klientë do të arrinte një mesazh promocional, sipas qytetit, platformës dhe besnikërisë.',
+    notAvailableTitle: 'Dërgimi i mesazheve masive nuk është ende i disponueshëm',
+    notAvailableBody: 'WhatsApp dorëzon mesazhe promocionale jashtë dritares 24-orëshe vetëm si shabllone të miratuara nga Meta, te klientët që kanë pranuar t\'i marrin. Messenger dhe Instagram nuk lejojnë fare mesazhe promocionale jashtë asaj dritareje. Nexus ende nuk menaxhon shabllone apo pëlqime, prandaj nuk dërgon mesazhe masive që platformat do t\'i bllokonin ose që mund t\'jua kufizonin numrin.',
+    countAudience: 'Numëro audiencën',
+    matching: 'Klientë që përputhen',
+    reachableNow: 'Shkruan në 24 orët e fundit',
+    reachableHelp: 'Vetëm këta mund të marrin një mesazh të zakonshëm tani.',
+    byPlatform: 'Sipas platformës',
   },
 
   // ─── Quick Replies / Templates ────────────────────
@@ -268,9 +276,11 @@ export default {
     triggerNoOrder: 'Klienti nuk bëri porosi',
     triggerNoReply: 'Klienti nuk u përgjigj',
     messageLabel: 'Mesazhi i Ndjekjes',
-    messagePlaceholder: 'Përshëndetje {customer_name}! Vumë re se ishit të interesuar për produktet tona...',
+    messagePlaceholder: 'Përshëndetje {customer_name}! A jeni ende të interesuar? Na shkruani këtu dhe e përgatisim porosinë tuaj.',
     availableVars: 'Në dispozicion',
     create: 'Krijo Sekuencën',
+    notSent: 'Nuk u dërgua',
+    windowHelp: 'WhatsApp, Messenger dhe Instagram pranojnë mesazhe vetëm brenda 24 orëve nga mesazhi i fundit i klientit, prandaj një ndjekje anashkalohet kur dritarja mbyllet. Telegram dhe chat-i i faqes nuk e kanë këtë kufi.',
   },
 
   // ─── Coupons ──────────────────────────────────────

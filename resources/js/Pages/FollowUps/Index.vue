@@ -70,7 +70,7 @@
         <div class="px-6 py-4 border-b border-white/[0.04] flex items-center gap-2">
           <svg class="w-4 h-4 text-accent-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
           <h3 class="text-sm font-semibold text-nexus-200">{{ $t('followUps.scheduledTitle') }}</h3>
-          <span class="text-[10px] text-nexus-600 ml-auto">{{ scheduledMessages.length }} {{ $t('followUps.pending') }}</span>
+          <span class="text-[10px] text-nexus-600 ml-auto">{{ scheduledMessages.filter((m) => m.status === 'pending').length }} {{ $t('followUps.pending') }}</span>
         </div>
         <div class="divide-y divide-white/[0.03]">
           <div v-for="msg in scheduledMessages" :key="msg.id" class="px-6 py-3.5 flex items-center justify-between hover:bg-white/[0.02] transition-colors">
@@ -80,13 +80,14 @@
                 <span class="text-[10px] text-nexus-600">{{ msg.conversation?.contact?.phone }}</span>
               </div>
               <div class="text-xs text-nexus-400 truncate">{{ msg.body }}</div>
+              <div v-if="msg.status === 'failed'" class="text-[11px] text-accent-rose mt-1">{{ $t('followUps.notSent') }}: {{ msg.error }}</div>
             </div>
             <div class="flex items-center gap-3 ml-4">
               <div class="text-right">
                 <div class="text-xs font-medium text-accent-amber">{{ formatDate(msg.scheduled_at) }}</div>
                 <div v-if="msg.creator" class="text-[10px] text-nexus-600">by {{ msg.creator.name }}</div>
               </div>
-              <button @click="cancelScheduled(msg.id)" class="p-1.5 rounded-lg hover:bg-red-500/10 text-nexus-600 hover:text-red-400 transition-all" title="Cancel">
+              <button v-if="msg.status === 'pending'" @click="cancelScheduled(msg.id)" class="p-1.5 rounded-lg hover:bg-red-500/10 text-nexus-600 hover:text-red-400 transition-all" title="Cancel">
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
@@ -124,7 +125,8 @@
               <div>
                 <label class="block text-xs font-semibold text-nexus-400 mb-1.5 uppercase tracking-wider">{{ $t('followUps.messageLabel') }}</label>
                 <textarea v-model="seqForm.message_template" rows="4" class="input-premium py-2.5 text-sm resize-none" :placeholder="$t('followUps.messagePlaceholder')" required></textarea>
-                <div class="text-[10px] text-nexus-600 mt-1">{{ $t('followUps.availableVars') }}: {customer_name}, {product_name}</div>
+                <div class="text-[10px] text-nexus-600 mt-1">{{ $t('followUps.availableVars') }}: {customer_name}, {shop_name}</div>
+                <div class="text-[10px] text-nexus-600 mt-1">{{ $t('followUps.windowHelp') }}</div>
               </div>
               <div class="flex justify-end gap-2 pt-2">
                 <button type="button" @click="showCreateModal = false" class="btn-secondary text-sm px-4 py-2">{{ $t('common.cancel') }}</button>

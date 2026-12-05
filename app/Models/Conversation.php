@@ -65,6 +65,11 @@ class Conversation extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function followUpLogs(): HasMany
+    {
+        return $this->hasMany(FollowUpLog::class);
+    }
+
     // ─── Scopes ───────────────────────────────────
 
     public function scopeUnread($query)

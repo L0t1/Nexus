@@ -30,9 +30,9 @@
       <!-- Sync Result -->
       <div v-if="syncResult" :class="['glass rounded-2xl p-5', syncResult.success ? 'border-accent-emerald/20' : 'border-accent-rose/20']">
         <h3 :class="['text-sm font-semibold', syncResult.success ? 'text-accent-emerald' : 'text-accent-rose']">{{ syncResult.success ? $t('waCatalog.syncComplete') : $t('waCatalog.syncFailed') }}</h3>
-        <p class="text-sm text-nexus-300 mt-1">{{ syncResult.synced }} / {{ syncResult.total }} {{ $t('waCatalog.productsSynced') }}</p>
-        <div v-if="syncResult.errors?.length" class="mt-2 space-y-1">
-          <div v-for="err in syncResult.errors" :key="err" class="text-xs text-accent-rose">• {{ err }}</div>
+        <p class="text-sm text-nexus-300 mt-1"><template v-if="syncResult.success">{{ syncResult.accepted }} / {{ syncResult.total }} {{ $t('waCatalog.productsSynced') }}</template><template v-else>{{ syncResult.error }}</template></p>
+        <div v-if="syncResult.skipped?.length || syncResult.warnings?.length" class="mt-2 space-y-1">
+          <div v-for="err in [...(syncResult.skipped || []), ...(syncResult.warnings || [])]" :key="err" class="text-xs text-accent-rose">• {{ err }}</div>
         </div>
       </div>
 
@@ -48,10 +48,10 @@
               </div>
               <div>
                 <div class="text-sm text-nexus-200">{{ p.name }}</div>
-                <div class="text-xs text-nexus-500">{{ p.sku || $t('waCatalog.noSku') }} · {{ $t('waCatalog.stock') }}: {{ p.stock }}</div>
+                <div class="text-xs text-nexus-500">{{ p.sku || $t('waCatalog.noSku') }} · {{ $t('waCatalog.stock') }}: {{ p.available ?? '∞' }}</div>
               </div>
             </div>
-            <span class="text-sm font-medium text-nexus-300">€{{ Number(p.price).toFixed(2) }}</span>
+            <span class="text-sm font-medium text-nexus-300">{{ money(p.price) }}</span>
           </div>
           <div v-if="!products.length" class="px-6 py-12 text-center text-sm text-nexus-600">{{ $t('waCatalog.noActiveProducts') }}</div>
         </div>
@@ -61,11 +61,15 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { formatMoney } from '@/lib/money.js';
 import { router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { requestJson } from '@/lib/http';
-const props = defineProps({ products: Array, isConnected: Boolean, catalogId: String, lastSyncAt: String });
+const props = defineProps({ products: Array, hasChannel: Boolean, catalogId: String, lastSync: Object, currency: { type: String, default: 'EUR' } });
+const isConnected = computed(() => props.hasChannel && !!props.catalogId);
+const lastSyncAt = computed(() => props.lastSync?.at || null);
+const money = (v) => formatMoney(v, props.currency);
 const syncing = ref(false);
 const syncResult = ref(null);
 const newCatalogId = ref('');
@@ -73,7 +77,7 @@ async function syncCatalog() {
   syncing.value = true;
   try {
     syncResult.value = await requestJson('/whatsapp-catalog/sync', { method: 'POST' });
-  } catch (e) { syncResult.value = { success: false, error: e.data?.error || e.message }; }
+  } catch (e) { syncResult.value = { success: false, error: e.data?.error || e.message, skipped: e.data?.skipped }; }
   syncing.value = false;
 }
 function saveCatalog() { router.post('/whatsapp-catalog/settings', { catalog_id: newCatalogId.value }); }
