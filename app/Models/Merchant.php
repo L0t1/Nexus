@@ -217,7 +217,9 @@ class Merchant extends Model
 
         $this->maybeResetMonthlyCounter();
 
-        $limit = self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] ?? 0;
+        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS) 
+            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] 
+            : 0;
 
         // They can send if:
         // 1. They are under their monthly limit (and limit is not 0)
@@ -237,7 +239,9 @@ class Merchant extends Model
     {
         $this->maybeResetMonthlyCounter();
 
-        $limit = self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] ?? 0;
+        $limit = array_key_exists($this->subscription_tier ?? 'starter', self::AI_MONTHLY_LIMITS) 
+            ? self::AI_MONTHLY_LIMITS[$this->subscription_tier ?? 'starter'] 
+            : 0;
 
         // If we are still within the monthly limit, increment monthly count
         if ($limit === null || $this->ai_monthly_messages_count < $limit) {

@@ -31,9 +31,9 @@ class AiExtractionService
 
         try {
             $response = Http::withToken($apiKey)
-                ->timeout(5)
+                ->timeout(15)
                 ->post('https://api.openai.com/v1/chat/completions', [
-                    'model' => 'gpt-4o-mini',
+                    'model' => config('services.openai.extraction_model', 'gpt-4.1-nano'),
                     'messages' => [
                         [
                             'role' => 'system',
@@ -166,7 +166,9 @@ Expected JSON Schema:
 }
 
 EXTRACTION RULES & HINTS:
-- Albanian Address Patterns: "rr.", "rruga" = street; "lagja", "lagjia" = neighborhood; "nr." = number.
+- Product Intent: Capture the exact item the user wants, including colors, sizes, or types (e.g., "hoodie te zeza", "pantallona", "2 bluza te kuqe"). Do not use generic phrases like "Unknown Product" if they mentioned a specific clothing item.
+- Street Address: Only extract actual physical locations for the address (e.g. "Rr. Agim Ramadani nr 5"). DO NOT extract product adjectives like colors ("zeza", "bardhe") as the street address!
+- Albanian Address Patterns: "rr.", "rruga" = street; "lagja", "lagjia" = neighborhood; "nr." = number; "adresa" = address.
 - Common Cities: Prishtina, Prizren, Peja, Gjilan, Ferizaj, Mitrovica, Gjakova, etc.
 - Phone Numbers: Look for formats starting with +383, 00383, or local prefixes like 044, 049, 045, 048, 043, 046. Customers may write them with or without spaces (e.g., 044 123 456).
 - Order Intent: Set "has_order_intent" to true ONLY if the customer explicitly indicates a desire to purchase or provides delivery details.

@@ -51,7 +51,8 @@ return [
 
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
-        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
+        'chat_model' => env('OPENAI_CHAT_MODEL', 'gpt-4.1-mini'),
+        'extraction_model' => env('OPENAI_EXTRACTION_MODEL', 'gpt-4.1-nano'),
     ],
 
     'whatsapp' => [

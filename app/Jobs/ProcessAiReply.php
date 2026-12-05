@@ -56,7 +56,7 @@ class ProcessAiReply implements ShouldQueue
             'direction'          => 'outbound',
             'type'               => 'text',
             'body'               => $replyText,
-            'status'             => 'pending',
+            'status'             => 'sent',
             'is_ai_generated'    => true,
         ]);
 

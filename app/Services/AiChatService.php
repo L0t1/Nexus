@@ -36,7 +36,7 @@ class AiChatService
             $response = Http::withToken($apiKey)
                 ->timeout(15)
                 ->post('https://api.openai.com/v1/chat/completions', [
-                    'model'       => config('services.openai.model', 'gpt-4o-mini'),
+                    'model'       => config('services.openai.chat_model', 'gpt-4.1-mini'),
                     'messages'    => array_merge(
                         [['role' => 'system', 'content' => $systemPrompt]],
                         $history,
@@ -100,8 +100,8 @@ class AiChatService
         // ── Language instruction ──────────────────────────────────────────────
         $langInstruction = match ($language) {
             'en' => 'Always respond in English.',
-            'sq' => 'Always respond in Albanian (Shqip).',
-            default => 'Detect the customer\'s language from their message and respond in the same language. Support Albanian and English.',
+            'sq' => 'Always respond in Albanian (Shqip). You MUST think and compose your reply directly in Albanian as a native speaker would — do NOT mentally draft in English and translate. Use natural Albanian phrasing, idioms, and sentence structure.',
+            default => 'Detect the customer\'s language from their message and respond in the same language. Support Albanian and English. When responding in Albanian, you MUST think and compose your reply directly in Albanian as a native speaker would — do NOT mentally draft in English and translate. Use natural Albanian phrasing, idioms, and sentence structure. When responding in English, write naturally in English.',
         };
 
         $policyBlock = '';
