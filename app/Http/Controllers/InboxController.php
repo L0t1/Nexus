@@ -29,9 +29,10 @@ class InboxController extends Controller
         $merchant = $request->user()->merchant;
 
         $hasPriorityInbox = $merchant->hasFeature('priority_inbox');
+        $hasTags = $merchant->hasFeature('tags');
 
         $query = $merchant->conversations()
-            ->with(['contact:id,name,phone,platform,city', 'assignee:id,name'])
+            ->with(['contact:id,name,phone,platform,city', 'contact.tags:id,name,color', 'assignee:id,name'])
             ->when($request->input('status'), fn ($q, $status) => $status === 'closed'
                 ? $q->whereIn('status', ['resolved', 'archived'])
                 : $q->where('status', $status))
@@ -41,6 +42,7 @@ class InboxController extends Controller
                 default => $q,
             })
             ->when($request->input('platform'), fn ($q, $platform) => $q->forPlatform($platform))
+            ->when($hasTags && $request->integer('tag'), fn ($q) => $q->whereHas('contact.tags', fn ($t) => $t->whereKey($request->integer('tag'))))
             ->when(trim((string) $request->input('search')), fn ($q, $search) => $q->whereHas('contact', fn ($c) => Search::apply($c, ['name', 'phone'], $search)));
 
         if ($hasPriorityInbox) {
@@ -55,7 +57,8 @@ class InboxController extends Controller
 
         return Inertia::render('Inbox/Index', [
             'conversations' => $conversations,
-            'filters' => $request->only(['status', 'platform', 'search', 'assigned']),
+            'filters' => $request->only(['status', 'platform', 'search', 'assigned', 'tag']),
+            'tags' => $hasTags ? $merchant->tags()->orderBy('name')->get(['id', 'name', 'color']) : [],
         ]);
     }
 
@@ -64,7 +67,7 @@ class InboxController extends Controller
         // Simple ownership check instead of policy
         abort_unless($conversation->belongsToMerchant($request->user()->merchant), 403);
 
-        $conversation->load('contact');
+        $conversation->load('contact.tags:id,name,color');
         $conversation->markAsRead();
 
         $messages = $conversation->messages()
@@ -92,6 +95,7 @@ class InboxController extends Controller
                 ->get(),
             'notes' => fn () => $conversation->notes()->with('author:id,name')->latest()->limit(100)->get(),
             'team' => fn () => $merchant->team()->orderBy('name')->get(['id', 'name']),
+            'tags' => fn () => $merchant->hasFeature('tags') ? $merchant->tags()->orderBy('name')->get(['id', 'name', 'color']) : [],
         ]);
     }
 

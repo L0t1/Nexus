@@ -16,6 +16,13 @@
         <div class="glass stat-card stat-card-cyan rounded-2xl p-5"><div class="text-[10px] font-semibold uppercase tracking-wider text-nexus-600 mb-1">{{ $t('analytics.delivery') }}</div><div class="text-2xl font-bold text-accent-emerald">{{ summary.delivery_rate }}%</div></div>
       </div>
 
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="glass rounded-2xl p-5" :title="$t('analytics.codCollectedHelp')"><div class="text-[10px] font-semibold uppercase tracking-wider text-nexus-600 mb-1">{{ $t('analytics.codCollected') }}</div><div class="text-xl font-bold text-nexus-100">{{ money(summary.cod_collected) }}</div></div>
+        <div class="glass rounded-2xl p-5" :title="$t('analytics.codPendingHelp')"><div class="text-[10px] font-semibold uppercase tracking-wider text-nexus-600 mb-1">{{ $t('analytics.codPending') }}</div><div class="text-xl font-bold text-accent-amber">{{ money(summary.cod_pending) }}</div></div>
+        <div class="glass rounded-2xl p-5" :title="$t('analytics.deliveryExpensesHelp')"><div class="text-[10px] font-semibold uppercase tracking-wider text-nexus-600 mb-1">{{ $t('analytics.deliveryExpenses') }}</div><div class="text-xl font-bold text-nexus-100">{{ money(summary.delivery_expenses) }}</div></div>
+        <div class="glass rounded-2xl p-5" :title="$t('analytics.retentionHelp')"><div class="text-[10px] font-semibold uppercase tracking-wider text-nexus-600 mb-1">{{ $t('analytics.retention') }}</div><div class="text-xl font-bold text-nexus-100">{{ summary.retention_rate }}%</div><div class="text-[11px] text-nexus-500 mt-0.5">{{ summary.returning_customers }} / {{ summary.customers }} {{ $t('analytics.customersText') }}</div></div>
+      </div>
+
       <!-- Chart -->
       <div class="glass-glow rounded-2xl p-6">
         <h3 class="text-sm font-semibold text-nexus-200 mb-5">{{ $t('analytics.revenueOverTime') }}</h3>

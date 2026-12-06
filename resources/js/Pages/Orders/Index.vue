@@ -13,7 +13,7 @@
       </div>
 
       <!-- Status tabs -->
-      <div class="flex gap-1.5 p-1 rounded-xl bg-white/[0.02] border border-white/[0.04] w-full sm:w-fit overflow-x-auto hide-scrollbar">
+      <div class="flex gap-1.5 p-1 rounded-xl bg-white/[0.02] border border-white/[0.04] w-full sm:w-fit max-w-full overflow-x-auto hide-scrollbar">
         <button v-for="f in statusFilters" :key="f.value" @click="setFilter(f.value)" :aria-pressed="activeFilter === f.value" :class="['px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap', activeFilter === f.value ? 'bg-nexus-500/15 text-nexus-300 shadow-sm' : 'text-nexus-600 hover:text-nexus-400']">{{ $t(f.label) }} <span class="opacity-60">{{ statusCounts[f.count || f.value] ?? 0 }}</span></button>
       </div>
 
@@ -22,12 +22,25 @@
         <input id="order-search" v-model="search" type="search" :placeholder="$t('orders.search')" class="input-premium text-sm" />
       </form>
 
+      <!-- Bulk actions -->
+      <div v-if="selected.length" class="flex flex-wrap items-center gap-2 rounded-xl border border-nexus-500/20 bg-nexus-500/5 px-4 py-2.5" role="region" :aria-label="$t('orders.bulkActions')">
+        <span class="text-sm text-nexus-300">{{ $t('orders.selectedCount', { n: selected.length }) }}</span>
+        <label for="bulk-status" class="sr-only">{{ $t('orders.bulkMoveTo') }}</label>
+        <select id="bulk-status" v-model="bulkStatus" class="input-premium text-sm !w-auto">
+          <option value="" disabled>{{ $t('orders.bulkMoveTo') }}</option>
+          <option v-for="s in bulkStatuses" :key="s" :value="s">{{ $t('statuses.' + s) }}</option>
+        </select>
+        <button type="button" class="btn-primary text-sm" :disabled="!bulkStatus || bulkBusy" @click="askBulk">{{ $t('orders.bulkApply') }}</button>
+        <button type="button" class="text-xs text-nexus-500 hover:text-nexus-300 ml-auto" @click="selected = []">{{ $t('orders.clearSelection') }}</button>
+      </div>
+
       <!-- Table -->
       <div class="glass-glow rounded-2xl overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full table-premium min-w-[800px]">
           <thead>
             <tr>
+              <th class="w-10"><input type="checkbox" class="rounded" :checked="allSelected" :indeterminate.prop="selected.length > 0 && !allSelected" @change="toggleAll" :aria-label="$t('orders.selectAll')" /></th>
               <th>{{ $t('orders.order') }}</th>
               <th>{{ $t('orders.customer') }}</th>
               <th>{{ $t('orders.city') }}</th>
@@ -39,6 +52,7 @@
           </thead>
           <tbody>
             <tr v-for="order in orders?.data" :key="order.id" class="cursor-pointer group" @click="router.visit(`/orders/${order.id}`)">
+              <td @click.stop><input type="checkbox" class="rounded" :value="order.id" v-model="selected" :aria-label="$t('orders.selectOrder', { n: order.order_number })" /></td>
               <td>
                 <div class="flex items-center gap-2">
                   <Link :href="`/orders/${order.id}`" @click.stop class="font-mono text-xs font-medium text-nexus-400 group-hover:text-nexus-300 transition-colors">{{ order.order_number }}</Link>
@@ -74,6 +88,8 @@
         </nav>
       </div>
 
+      <ConfirmModal :show="confirmBulk" :title="$t('orders.bulkCancelTitle')" :message="$t('orders.bulkCancelMessage', { n: selected.length })" @close="confirmBulk = false" @confirm="runBulk" />
+
       <!-- New order panel -->
       <div v-if="showOrderPanel" @click="showOrderPanel = false" class="fixed inset-0 bg-black/60 z-40" aria-hidden="true"></div>
       <Transition enter-active-class="transition ease-out duration-200" enter-from-class="opacity-0 translate-x-full" enter-to-class="opacity-100 translate-x-0" leave-active-class="transition ease-in duration-150" leave-from-class="opacity-100 translate-x-0" leave-to-class="opacity-0 translate-x-full">
@@ -92,11 +108,12 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import OrderEditor from '@/Components/OrderEditor.vue';
+import ConfirmModal from '@/Components/ConfirmModal.vue';
 import { formatMoney } from '@/lib/money.js';
 
 const props = defineProps({
@@ -125,6 +142,32 @@ function setFilter(v) { activeFilter.value = v; router.get('/orders', { status: 
 function runSearch() { router.get('/orders', { status: activeFilter.value || undefined, search: search.value || undefined }, { preserveState: true }); }
 function formatDate(d) { return d ? new Date(d).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : ''; }
 function money(v, c) { return formatMoney(v, c || 'EUR'); }
+
+// ─── Bulk status ──────────────────────────────────
+// Each order moves through the same checks as on its own page; the server
+// reports any it could not move.
+const bulkStatuses = ['confirmed', 'dispatched', 'delivered', 'cancelled'];
+const selected = ref([]);
+const bulkStatus = ref('');
+const bulkBusy = ref(false);
+const confirmBulk = ref(false);
+const pageIds = computed(() => (props.orders?.data || []).map((o) => o.id));
+const allSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every((id) => selected.value.includes(id)));
+watch(pageIds, () => { selected.value = selected.value.filter((id) => pageIds.value.includes(id)); });
+function toggleAll() { selected.value = allSelected.value ? [] : [...pageIds.value]; }
+function askBulk() {
+  if (bulkStatus.value === 'cancelled') confirmBulk.value = true;
+  else runBulk();
+}
+function runBulk() {
+  confirmBulk.value = false;
+  bulkBusy.value = true;
+  router.post('/orders/bulk-status', { order_ids: selected.value, fulfillment_status: bulkStatus.value }, {
+    preserveScroll: true,
+    onSuccess: () => { selected.value = []; bulkStatus.value = ''; },
+    onFinish: () => { bulkBusy.value = false; },
+  });
+}
 
 const showOrderPanel = ref(false);
 function openManualOrder() { showOrderPanel.value = true; }

@@ -27,7 +27,7 @@ class ProductService
     {
         return DB::transaction(function () use ($merchant, $product, $data, $user) {
             $variants = array_values($data['variants'] ?? []);
-            $attributes = array_intersect_key($data, array_flip(['name', 'sku', 'description', 'image_path', 'price', 'track_stock', 'is_active']));
+            $attributes = array_intersect_key($data, array_flip(['name', 'sku', 'description', 'category', 'image_path', 'price', 'cost_price', 'track_stock', 'is_active']));
             $isNew = $product === null;
             $hadVariants = false;
 

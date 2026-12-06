@@ -20,6 +20,13 @@
           <label for="product-search" class="sr-only">{{ $t('common.search') }}</label>
           <input id="product-search" v-model="search" type="search" :placeholder="$t('inventory.searchProducts')" class="input-premium text-sm" />
         </form>
+        <div v-if="categories.length">
+          <label for="product-category-filter" class="sr-only">{{ $t('products.category') }}</label>
+          <select id="product-category-filter" v-model="category" class="input-premium text-sm" @change="applyFilters">
+            <option value="">{{ $t('products.allCategories') }}</option>
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </select>
+        </div>
         <label class="flex items-center gap-2 text-sm text-nexus-400">
           <input v-model="lowOnly" type="checkbox" class="rounded" @change="applyFilters" /> {{ $t('inventory.lowStockOnly') }}
         </label>
@@ -49,7 +56,7 @@
                       </div>
                       <div class="min-w-0">
                         <div class="text-sm font-medium text-nexus-200">{{ product.name }}</div>
-                        <div class="text-xs text-nexus-600">{{ product.sku || '—' }}<span v-if="product.variants.length"> · {{ $t('inventory.optionCount', { n: product.variants.length }) }}</span></div>
+                        <div class="text-xs text-nexus-600">{{ product.sku || '—' }}<span v-if="product.category"> · {{ product.category }}</span><span v-if="product.variants.length"> · {{ $t('inventory.optionCount', { n: product.variants.length }) }}</span></div>
                       </div>
                     </div>
                   </td>
@@ -128,6 +135,18 @@
               <label for="p-price" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('products.price') }} ({{ currency }}) *</label>
               <input id="p-price" v-model="form.price" type="number" min="0" step="0.01" class="input-premium" />
               <p v-if="errors.price" class="text-[11px] text-accent-rose mt-1">{{ errors.price }}</p>
+            </div>
+            <div>
+              <label for="p-category" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('products.category') }}</label>
+              <input id="p-category" v-model="form.category" type="text" list="p-category-list" maxlength="100" class="input-premium" :placeholder="$t('products.categoryPlaceholder')" />
+              <datalist id="p-category-list"><option v-for="c in categories" :key="c" :value="c" /></datalist>
+              <p v-if="errors.category" class="text-[11px] text-accent-rose mt-1">{{ errors.category }}</p>
+            </div>
+            <div>
+              <label for="p-cost" class="block text-xs font-medium text-nexus-400 mb-1">{{ $t('products.costPrice') }} ({{ currency }})</label>
+              <input id="p-cost" v-model="form.cost_price" type="number" min="0" step="0.01" class="input-premium" />
+              <p class="text-[11px] text-nexus-600 mt-1">{{ $t('products.costPriceHelp') }}</p>
+              <p v-if="errors.cost_price" class="text-[11px] text-accent-rose mt-1">{{ errors.cost_price }}</p>
             </div>
             <label class="flex items-center gap-2 text-sm text-nexus-300">
               <input v-model="form.is_active" type="checkbox" class="rounded" /> {{ $t('inventory.visible') }}
@@ -287,6 +306,7 @@ import { useI18n } from '@/i18n/index.js';
 const props = defineProps({
   products: { type: Object, required: true },
   filters: { type: Object, default: () => ({}) },
+  categories: { type: Array, default: () => [] },
 });
 
 const { t } = useI18n();
@@ -300,8 +320,9 @@ const formatDate = (d) => (d ? new Date(d).toLocaleString(undefined, { day: '2-d
 
 const search = ref(props.filters.search || '');
 const lowOnly = ref(props.filters.stock === 'low');
+const category = ref(props.filters.category || '');
 function applyFilters() {
-  router.get('/products', { search: search.value || undefined, stock: lowOnly.value ? 'low' : undefined }, { preserveState: true });
+  router.get('/products', { search: search.value || undefined, category: category.value || undefined, stock: lowOnly.value ? 'low' : undefined }, { preserveState: true });
 }
 
 // ─── Product form ──────────────────────────────────
@@ -313,7 +334,7 @@ const imageFile = ref(null);
 const imagePreview = ref(null);
 let variantKey = 0;
 
-const blank = () => ({ name: '', sku: '', description: '', price: '', stock: 0, is_active: true, track_stock: true, variants: [] });
+const blank = () => ({ name: '', sku: '', category: '', description: '', price: '', cost_price: '', stock: 0, is_active: true, track_stock: true, variants: [] });
 const form = reactive(blank());
 
 function addVariant() {
@@ -333,8 +354,10 @@ function openEditModal(product) {
   Object.assign(form, {
     name: product.name,
     sku: product.sku || '',
+    category: product.category || '',
     description: product.description || '',
     price: product.price,
+    cost_price: product.cost_price ?? '',
     stock: product.stock,
     is_active: product.is_active,
     track_stock: product.track_stock,
@@ -364,6 +387,8 @@ function submit() {
   data.append('sku', form.sku || '');
   data.append('description', form.description || '');
   data.append('price', form.price);
+  data.append('category', form.category || '');
+  data.append('cost_price', form.cost_price ?? '');
   data.append('is_active', form.is_active ? '1' : '0');
   data.append('track_stock', form.track_stock ? '1' : '0');
   if (form.track_stock && !form.variants.length && form.stock !== '' && form.stock !== null) data.append('stock', form.stock);

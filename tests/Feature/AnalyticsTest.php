@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
+use App\Models\Courier;
 use App\Models\Merchant;
 use App\Models\Order;
 use App\Models\Product;
@@ -12,6 +13,7 @@ use App\Services\OrderService;
 use App\Services\SalesMetrics;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CreatesMerchants;
 use Tests\TestCase;
 
@@ -102,5 +104,35 @@ class AnalyticsTest extends TestCase
             ->where('summary.returned_orders', 1)
             ->where('summary.return_rate', 25)
             ->where('summary.delivery_rate', 75));
+    }
+
+    public function test_cash_delivery_costs_and_returning_customers(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-06 12:00:00', 'UTC'));
+        [$owner, $merchant] = $this->merchantWithOwner('pro');
+        $product = Product::withoutGlobalScopes()->create(['merchant_id' => $merchant->id, 'name' => 'Cap', 'price' => 10, 'stock' => 100, 'is_active' => true]);
+
+        // Ana bought last year and again now: returning. Besa is new.
+        $old = $this->order($merchant, $owner, $product, 1);
+        $old->forceFill(['confirmed_at' => Carbon::parse('2025-06-01')])->save();
+        $this->order($merchant, $owner, $product, 1)->forceFill(['courier_fee' => 2.5])->save();
+        $besa = app(OrderService::class)->create($merchant, [
+            'customer_name' => 'Besa', 'customer_phone' => '+38349000000', 'shipping_city' => 'Peja', 'shipping_street' => 'B 2',
+            'payment_method' => 'cod', 'items' => [['product_id' => $product->id, 'qty' => 1]],
+        ], OrderSource::Manual, $owner);
+        $besa->forceFill(['courier_fee' => 3])->save();
+
+        $courier = Courier::withoutGlobalScopes()->create(['merchant_id' => $merchant->id, 'name' => 'Post']);
+        DB::table('courier_settlements')->insert([
+            ['merchant_id' => $merchant->id, 'courier_id' => $courier->id, 'settled_on' => '2026-12-01', 'received_amount' => 45, 'created_at' => now(), 'updated_at' => now()],
+            ['merchant_id' => $merchant->id, 'courier_id' => $courier->id, 'settled_on' => '2026-10-01', 'received_amount' => 99, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->actingAs($owner)->get('/analytics?days=30')->assertInertia(fn ($page) => $page
+            ->where('summary.cod_collected', 45)
+            ->where('summary.delivery_expenses', 5.5)
+            ->where('summary.customers', 2)
+            ->where('summary.returning_customers', 1)
+            ->where('summary.retention_rate', 50));
     }
 }

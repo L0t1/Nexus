@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToMerchant;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,8 +26,10 @@ class Product extends Model
         'name',
         'sku',
         'description',
+        'category',
         'image_path',
         'price',
+        'cost_price',
         'stock',
         'track_stock',
         'is_active',
@@ -34,6 +37,7 @@ class Product extends Model
 
     protected $casts = [
         'price' => 'decimal:2',
+        'cost_price' => 'decimal:2',
         'stock' => 'integer',
         'reserved' => 'integer',
         'track_stock' => 'boolean',
@@ -90,7 +94,7 @@ class Product extends Model
                         $prefix = 'PRD';
                     }
                     $sku = $prefix.'-'.strtoupper(substr(uniqid(), -6));
-                } while (static::withoutGlobalScopes()->where('merchant_id', $merchantId)->where('sku', $sku)->exists());
+                } while (static::withoutGlobalScope(MerchantScope::class)->withTrashed()->where('merchant_id', $merchantId)->where('sku', $sku)->exists());
 
                 $product->sku = $sku;
             }

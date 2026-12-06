@@ -6,7 +6,9 @@ use App\Channels\ChannelConnector;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesMerchants;
 use Tests\TestCase;
 
@@ -61,6 +63,41 @@ class WebChatWidgetTest extends TestCase
         $messages = $this->getJson("{$base}/messages", $headers)->assertOk()->json('messages');
         $this->assertSame(['visitor', 'business'], array_column($messages, 'from'));
         $this->assertSame('Yes, it is!', $messages[1]['body']);
+    }
+
+    public function test_a_visitor_can_send_a_photo_that_stays_private(): void
+    {
+        Storage::fake('local');
+        [$owner, $merchant, $channel] = $this->setUpChat();
+        [$otherOwner] = $this->merchantWithOwner();
+        $base = "/api/widget/{$channel->webhook_key}";
+        $origin = ['Origin' => 'https://shop.example'];
+        $token = $this->postJson("{$base}/session", [], $origin)->json('visitor_token');
+        $headers = $origin + ['X-Visitor-Token' => $token];
+
+        // Only images, and not without a visitor session.
+        $this->post("{$base}/attachments", ['image' => UploadedFile::fake()->create('x.svg', 5, 'image/svg+xml'), 'client_id' => 'p0', 'name' => 'Dren'], $headers + ['Accept' => 'application/json'])
+            ->assertUnprocessable();
+        $this->post("{$base}/attachments", ['image' => UploadedFile::fake()->image('a.jpg'), 'client_id' => 'p0', 'name' => 'Dren'], $origin + ['Accept' => 'application/json'])
+            ->assertUnauthorized();
+
+        $this->post("{$base}/attachments", ['image' => UploadedFile::fake()->image('a.jpg', 800, 600), 'client_id' => 'p1', 'name' => 'Dren'], $headers + ['Accept' => 'application/json'])
+            ->assertCreated();
+        $message = Message::where('type', 'image')->sole();
+        $this->assertStringStartsWith("webchat/{$merchant->id}/", $message->media['path']);
+        Storage::disk('local')->assertExists($message->media['path']);
+        $this->assertFalse(Storage::disk('public')->exists($message->media['path']), 'never on the public disk');
+
+        // Staff see it in the inbox; another shop does not.
+        $this->actingAs($owner)->get("/inbox/media/{$message->id}")->assertOk();
+        $this->actingAs($otherOwner)->get("/inbox/media/{$message->id}")->assertNotFound();
+        auth()->logout();
+
+        // The visitor gets a signed link; without the signature there is nothing.
+        $url = collect($this->getJson("{$base}/messages", $headers)->json('messages'))->firstWhere('type', 'image')['image_url'];
+        $this->assertNotNull($url);
+        $this->get($url)->assertOk();
+        $this->get(strtok($url, '?'))->assertForbidden();
     }
 
     public function test_visitors_cannot_read_each_others_messages(): void

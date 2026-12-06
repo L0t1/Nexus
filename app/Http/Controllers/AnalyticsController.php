@@ -24,6 +24,7 @@ class AnalyticsController extends Controller
         $totals = $metrics->totals($from);
         $outcomes = $metrics->outcomes($from);
         $finished = $outcomes['delivered'] + $outcomes['returned'];
+        $money = $metrics->moneyAndCustomers($from);
 
         $placed = $merchant->orders()->where('created_at', '>=', $from->utc());
 
@@ -39,6 +40,9 @@ class AnalyticsController extends Controller
                 'delivery_rate' => $finished ? round($outcomes['delivered'] / $finished * 100, 1) : 0,
                 'return_rate' => $outcomes['return_rate'],
                 'cancelled_orders' => (clone $placed)->where('fulfillment_status', 'cancelled')->count(),
+                ...$money,
+                // Cash couriers hold now, whatever the period.
+                'cod_pending' => round((float) $merchant->orders()->codPending()->sum('total'), 2),
             ],
             // Every order created in the period, by where it is now.
             'statusBreakdown' => (clone $placed)->selectRaw('fulfillment_status, COUNT(*) as count')

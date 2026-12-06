@@ -100,14 +100,16 @@ class ExportController extends Controller
 
         return $this->streamCsv(
             'products-'.now()->format('Y-m-d').'.csv',
-            ['Name', 'SKU', 'Description', 'Price', 'Stock on hand', 'Reserved', 'Available', 'Active', 'Created'],
+            ['Name', 'SKU', 'Category', 'Description', 'Price', 'Cost price', 'Stock on hand', 'Reserved', 'Available', 'Active', 'Created'],
             $query,
             function (Product $product) {
                 return [
                     $product->name,
                     $product->sku ?? '',
+                    $product->category ?? '',
                     $product->description ?? '',
                     $product->price,
+                    $product->cost_price ?? '',
                     $product->stock,
                     $product->reserved,
                     $product->available,
@@ -116,6 +118,23 @@ class ExportController extends Controller
                 ];
             }
         );
+    }
+
+    /**
+     * Customer names and notes come from public forms and chats. A cell that a
+     * spreadsheet would read as a formula (=, +, -, @) gets a leading quote, so
+     * opening an export never runs one. Plain numbers and phone numbers stay as they are.
+     */
+    public static function safeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+        if (preg_match('/^[+-][0-9 ().-]*$/', $value)) {
+            return $value;
+        }
+
+        return in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$value : $value;
     }
 
     /**
@@ -129,7 +148,7 @@ class ExportController extends Controller
 
             $query->chunk(500, function ($rows) use ($handle, $rowMapper) {
                 foreach ($rows as $row) {
-                    fputcsv($handle, $rowMapper($row));
+                    fputcsv($handle, array_map(self::safeCell(...), $rowMapper($row)));
                 }
             });
 

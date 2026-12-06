@@ -6,7 +6,7 @@
  * Self-contained (no dependencies). Renders inside a Shadow DOM so the host
  * page's CSS cannot break it and it cannot break the host page. Messages are
  * fetched by polling: every 4 seconds while the panel is open, every 30
- * seconds while it is closed.
+ * seconds while it is closed. Visitors can send photos (JPG, PNG, WebP, 5 MB).
  */
 (function () {
   'use strict';
@@ -32,11 +32,12 @@
     options = options || {};
     var headers = { Accept: 'application/json' };
     if (state.token) headers['X-Visitor-Token'] = state.token;
-    if (options.body) headers['Content-Type'] = 'application/json';
+    var isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
+    if (options.body && !isForm) headers['Content-Type'] = 'application/json';
     return fetch(BASE + path, {
       method: options.method || 'GET',
       headers: headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: options.body ? (isForm ? options.body : JSON.stringify(options.body)) : undefined,
       credentials: 'omit',
       mode: 'cors',
     }).then(function (res) {
@@ -91,7 +92,9 @@
     'input:focus,textarea:focus{outline:2px solid #94a3b8;outline-offset:0}',
     'textarea{resize:none;height:40px}',
     '.send{border:0;border-radius:10px;color:#fff;padding:0 14px;cursor:pointer;font-weight:600;font-size:14px}',
-    '.send[disabled]{opacity:.5;cursor:default}',
+    '.send[disabled],.attach[disabled]{opacity:.5;cursor:default}',
+    '.attach{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:10px;padding:0 10px;cursor:pointer;display:flex;align-items:center}',
+    '.attach:focus-visible{outline:2px solid #94a3b8}',
     '.err{color:#b91c1c;font-size:12px;min-height:0}',
     '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}',
   ].join('') });
@@ -107,8 +110,11 @@
   var identity = el('div', { class: 'row' }, [nameInput, phoneInput]);
   var textarea = el('textarea', { placeholder: 'Write a message…', maxlength: '2000', 'aria-label': 'Message', onkeydown: function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
   var sendBtn = el('button', { class: 'send', type: 'submit', text: 'Send' });
+  var fileInput = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'sr', tabindex: '-1', 'aria-hidden': 'true', onchange: function () { if (fileInput.files[0]) sendPhoto(fileInput.files[0]); fileInput.value = ''; } });
+  var attachBtn = el('button', { class: 'attach', type: 'button', 'aria-label': 'Send a photo', title: 'Send a photo', onclick: function () { fileInput.click(); } });
+  attachBtn.innerHTML = '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A1.5 1.5 0 0021.75 19.5V4.5a1.5 1.5 0 00-1.5-1.5H3.75a1.5 1.5 0 00-1.5 1.5v15a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V9.75z"/></svg>';
   var error = el('div', { class: 'err', role: 'alert' });
-  var form = el('form', { class: 'form', onsubmit: function (e) { e.preventDefault(); send(); } }, [identity, el('div', { class: 'row' }, [textarea, sendBtn]), error]);
+  var form = el('form', { class: 'form', onsubmit: function (e) { e.preventDefault(); send(); } }, [identity, el('div', { class: 'row' }, [attachBtn, textarea, sendBtn, fileInput]), error]);
   var panel = el('div', { class: 'panel', role: 'dialog', 'aria-labelledby': 'nexus-chat-title' }, [head, list, form]);
 
   root.appendChild(style);
@@ -171,21 +177,80 @@
     });
   }
 
-  function send() {
-    var body = textarea.value.trim();
-    if (!body || state.sending) return;
+  // Name first; returns false (and says so) when it is missing.
+  function startSending() {
     if (!state.profile.name && !nameInput.value.trim()) {
       error.textContent = 'Please tell us your name.';
       nameInput.focus();
-      return;
+      return false;
     }
     error.textContent = '';
     state.sending = true;
     sendBtn.disabled = true;
-
+    attachBtn.disabled = true;
     if (!state.profile.name) {
       state.profile = { name: nameInput.value.trim(), phone: phoneInput.value.trim() || null };
     }
+    return true;
+  }
+
+  function doneSending() { state.sending = false; sendBtn.disabled = false; attachBtn.disabled = false; }
+
+  // Phone photos are often several MB: scale them to at most 1600 px as JPEG
+  // before sending. Falls back to the original file where canvas is missing.
+  function shrink(file) {
+    return new Promise(function (resolve) {
+      if (file.size < 1024 * 1024 || !window.createImageBitmap || !document.createElement('canvas').toBlob) return resolve(file);
+      createImageBitmap(file).then(function (img) {
+        var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(function (blob) { resolve(blob && blob.size < file.size ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.85);
+      }).catch(function () { resolve(file); });
+    });
+  }
+
+  function sendPhoto(original) {
+    if (state.sending) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(original.type)) { error.textContent = 'Please choose a JPG, PNG or WebP photo.'; return; }
+    shrink(original).then(function (file) {
+      if (file.size > 5 * 1024 * 1024) { error.textContent = 'That photo is larger than 5 MB.'; return; }
+      uploadPhoto(file);
+    });
+  }
+
+  function uploadPhoto(file) {
+    if (!startSending()) return;
+
+    var clientId = uid();
+    var preview = window.URL && URL.createObjectURL ? URL.createObjectURL(file) : null;
+    state.messages.push({ id: 'p' + clientId, from: 'visitor', image_url: preview, pending: true });
+    render();
+
+    ensureSession()
+      .then(function () {
+        var data = new FormData();
+        data.append('image', file);
+        data.append('client_id', clientId);
+        data.append('name', state.profile.name || '');
+        if (state.profile.phone) data.append('phone', state.profile.phone);
+        return api('/attachments', { method: 'POST', body: data });
+      })
+      .then(function () { save(); return poll(); })
+      .catch(function (e) {
+        state.messages = state.messages.filter(function (m) { return m.id !== 'p' + clientId; });
+        error.textContent = e.status === 429 ? 'You are sending too quickly. Please wait a moment.' : e.status === 422 ? 'This photo could not be accepted. Use a JPG, PNG or WebP under 5 MB.' : 'Your photo could not be sent. Please try again.';
+        render();
+      })
+      .then(doneSending);
+  }
+
+  function send() {
+    var body = textarea.value.trim();
+    if (!body || state.sending) return;
+    if (!startSending()) return;
     var clientId = uid();
     state.messages.push({ id: 'p' + clientId, from: 'visitor', body: body, pending: true });
     textarea.value = '';
@@ -202,7 +267,7 @@
         error.textContent = e.status === 429 ? 'You are sending messages too quickly. Please wait a moment.' : 'Your message could not be sent. Please try again.';
         render();
       })
-      .then(function () { state.sending = false; sendBtn.disabled = false; });
+      .then(doneSending);
   }
 
   function toggle() {

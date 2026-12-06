@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationNote;
 use App\Models\Merchant;
+use App\Models\Tag;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesMerchants;
 use Tests\TestCase;
@@ -64,6 +65,28 @@ class InboxTeamworkTest extends TestCase
         $this->assertSame([$mine->id], $ids('search=arta'), 'search ignores case');
         $this->assertSame([$closed->id], $ids('search='.urlencode('100%')), 'a typed % is matched literally');
         $this->assertSame([], $ids('search=_'), 'a typed _ is not a wildcard');
+    }
+
+    public function test_customers_can_be_tagged_from_the_inbox_and_filtered_by_tag(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner();
+        [$stranger, $other] = $this->merchantWithOwner();
+        $vip = Tag::withoutGlobalScopes()->create(['merchant_id' => $merchant->id, 'name' => 'VIP', 'color' => '#f59e0b']);
+        $foreignTag = Tag::withoutGlobalScopes()->create(['merchant_id' => $other->id, 'name' => 'Theirs', 'color' => '#000000']);
+        $tagged = $this->conversation($merchant, 'Arta');
+        $plain = $this->conversation($merchant, 'Blerim');
+
+        $this->actingAs($owner)->post("/contacts/{$tagged->contact_id}/tag", ['tag_id' => $vip->id])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->post("/contacts/{$tagged->contact_id}/tag", ['tag_id' => $foreignTag->id])->assertNotFound();
+        $this->actingAs($stranger)->post("/contacts/{$plain->contact_id}/tag", ['tag_id' => $foreignTag->id])->assertNotFound();
+
+        $page = $this->actingAs($owner)->get("/inbox?tag={$vip->id}")->viewData('page')['props'];
+        $this->assertSame([$tagged->id], collect($page['conversations']['data'])->pluck('id')->all());
+        $this->assertSame('VIP', $page['conversations']['data'][0]['contact']['tags'][0]['name']);
+        $this->assertSame(['VIP'], collect($page['tags'])->pluck('name')->all(), "only the shop's own tags are offered");
+
+        $show = $this->actingAs($owner)->get("/inbox/{$tagged->id}")->viewData('page')['props'];
+        $this->assertSame(['VIP'], collect($show['conversation']['contact']['tags'])->pluck('name')->all());
     }
 
     public function test_notes_stay_internal_and_only_their_author_or_an_admin_removes_them(): void

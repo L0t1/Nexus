@@ -9,6 +9,8 @@ use App\Models\Merchant;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Scopes\MerchantScope;
 use App\Services\OrderService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,7 +51,7 @@ class ProcessAiOrder implements ShouldQueue
         }
 
         // One open AI draft per conversation at a time.
-        $hasDraft = Order::withoutGlobalScopes()
+        $hasDraft = Order::withoutGlobalScope(MerchantScope::class)
             ->where('merchant_id', $merchant->id)
             ->where('conversation_id', $this->conversation->id)
             ->where('source', OrderSource::Ai->value)
@@ -66,6 +68,8 @@ class ProcessAiOrder implements ShouldQueue
             return;
         }
 
+        $variant = $this->matchVariant($product, $extraction['variant'] ?? null);
+
         try {
             $orders->create($merchant, [
                 'customer_name' => $extraction['customer_name'] ?? $this->conversation->contact->name ?? 'Customer',
@@ -73,14 +77,19 @@ class ProcessAiOrder implements ShouldQueue
                 'shipping_city' => $extraction['city'] ?? null,
                 'shipping_neighborhood' => $extraction['neighborhood'] ?? null,
                 'shipping_street' => $extraction['street_address'] ?? null,
+                'shipping_notes' => isset($extraction['delivery_notes']) ? mb_substr((string) $extraction['delivery_notes'], 0, 500) : null,
                 'contact_id' => $this->conversation->contact_id,
                 'conversation_id' => $this->conversation->id,
                 'payment_method' => 'cod',
-                'items' => [['product_id' => $product->id, 'qty' => max(1, min(100, (int) ($extraction['quantity'] ?? 1)))]],
+                'items' => [['product_id' => $product->id, 'variant_id' => $variant?->id, 'qty' => max(1, min(100, (int) ($extraction['quantity'] ?? 1)))]],
                 'idempotency_key' => 'ai-msg-'.$this->message->id,
                 'ai_confidence' => [
                     'matched_product' => $product->name,
                     'product_intent' => $extraction['product_intent'] ?? null,
+                    'variant' => $extraction['variant'] ?? null,
+                    'matched_variant' => $variant?->name,
+                    'confidence' => $extraction['confidence'] ?? null,
+                    'missing_fields' => $extraction['missing_fields'] ?? [],
                     'message_id' => $this->message->id,
                 ],
                 'internal_notes' => 'Suggested by AI from the conversation. Check the details, then confirm.',
@@ -100,6 +109,34 @@ class ProcessAiOrder implements ShouldQueue
             && $extraction['product_intent'] !== 'Unknown Product';
     }
 
+    /**
+     * The option the customer named ("M", "e zeze"), among the product's
+     * active options. No match leaves it for staff to choose on the draft.
+     */
+    private function matchVariant(Product $product, ?string $wanted): ?ProductVariant
+    {
+        $wanted = mb_strtolower(trim((string) $wanted));
+        if ($wanted === '') {
+            return null;
+        }
+
+        $variants = ProductVariant::withoutGlobalScope(MerchantScope::class)
+            ->where('product_id', $product->id)->where('is_active', true)->get();
+        $exact = $variants->first(fn ($v) => mb_strtolower($v->name) === $wanted);
+        if ($exact) {
+            return $exact;
+        }
+        $words = preg_split('/[\s\/,-]+/u', $wanted, -1, PREG_SPLIT_NO_EMPTY);
+        $matches = $variants->filter(function ($v) use ($words) {
+            $parts = preg_split('/[\s\/,-]+/u', mb_strtolower($v->name), -1, PREG_SPLIT_NO_EMPTY);
+
+            return $parts !== [] && array_diff($parts, $words) === [];
+        });
+
+        // Only a single clear match; two candidates means staff decide.
+        return $matches->count() === 1 ? $matches->first() : null;
+    }
+
     /** Match the stated product to an active, in-stock catalogue product. */
     private function matchProduct(Merchant $merchant, ?string $intent): ?Product
     {
@@ -108,7 +145,7 @@ class ProcessAiOrder implements ShouldQueue
             return null;
         }
 
-        $products = Product::withoutGlobalScopes()->where('merchant_id', $merchant->id)->sellable()->get();
+        $products = Product::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)->sellable()->get();
 
         $best = null;
         $bestScore = 0.0;

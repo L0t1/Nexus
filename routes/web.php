@@ -145,6 +145,7 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
         Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
+        Route::post('/orders/bulk-status', [OrderController::class, 'bulkStatus'])->middleware('throttle:20,1')->name('orders.bulk-status');
         Route::post('/orders/{order}/dispatch', [OrderController::class, 'dispatch'])->name('orders.dispatch');
         Route::put('/orders/{order}', [OrderController::class, 'update'])->name('orders.update');
     });
@@ -306,11 +307,12 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
 
         Route::get('/subscription', [SettingsController::class, 'subscription'])->name('subscription.index');
 
-        // AI settings — available to Ultimate plan
-        Route::middleware('feature:ai_chat')->group(function () {
+        // AI settings: Pro (order detection, drafts) and Ultimate (auto-reply).
+        Route::middleware('feature:ai_extraction')->group(function () {
             Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai');
             Route::put('/settings/ai', [AiSettingsController::class, 'update'])->name('settings.ai.update');
-            Route::post('/settings/ai/toggle', [AiSettingsController::class, 'toggle'])->name('settings.ai.toggle');
+            Route::post('/settings/ai/extraction', [AiSettingsController::class, 'toggleExtraction'])->name('settings.ai.extraction');
+            Route::post('/settings/ai/toggle', [AiSettingsController::class, 'toggle'])->middleware('feature:ai_chat')->name('settings.ai.toggle');
         });
 
         // Channels. The Meta callback path is registered in the Meta app
@@ -333,7 +335,7 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
 
 // Public CSAT feedback (no auth required)
 Route::get('/feedback/{token}', [CsatController::class, 'feedback'])->name('csat.feedback');
-Route::post('/feedback/{token}', [CsatController::class, 'submitFeedback'])->name('csat.submit');
+Route::post('/feedback/{token}', [CsatController::class, 'submitFeedback'])->middleware('throttle:10,1')->name('csat.submit');
 
 // Public Storefront (no auth required)
 Route::get('/shop/{slug}', [StorefrontController::class, 'show'])->name('storefront.show');

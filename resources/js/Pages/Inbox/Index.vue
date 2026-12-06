@@ -18,6 +18,13 @@
           <div class="flex gap-1.5 p-1 rounded-xl bg-white/[0.02] border border-white/[0.04]">
             <button v-for="s in statusFilters" :key="s.value" @click="setStatus(s.value)" :class="['px-3 py-1.5 rounded-lg text-xs font-medium transition-all', activeStatus === s.value ? 'bg-nexus-500/15 text-nexus-300 shadow-sm' : 'text-nexus-600 hover:text-nexus-400']">{{ $t(s.label) }}</button>
           </div>
+          <div v-if="tags.length">
+            <label for="inbox-tag" class="sr-only">{{ $t('inbox.tag') }}</label>
+            <select id="inbox-tag" v-model="activeTag" @change="visit" class="input-premium text-xs !w-auto">
+              <option value="">{{ $t('inbox.allTags') }}</option>
+              <option v-for="tg in tags" :key="tg.id" :value="String(tg.id)">{{ tg.name }}</option>
+            </select>
+          </div>
           <div class="flex gap-1.5 p-1 rounded-xl bg-white/[0.02] border border-white/[0.04]">
             <button v-for="a in assignedFilters" :key="a.value" @click="setAssigned(a.value)" :class="['px-3 py-1.5 rounded-lg text-xs font-medium transition-all', activeAssigned === a.value ? 'bg-nexus-500/15 text-nexus-300 shadow-sm' : 'text-nexus-600 hover:text-nexus-400']">{{ $t(a.label) }}</button>
           </div>
@@ -48,6 +55,7 @@
               <div class="flex items-center justify-between">
                 <p :class="['text-xs truncate pr-4', conv.is_unread ? 'text-nexus-400' : 'text-nexus-600']">{{ conv.last_message_preview || $t('inbox.noMessages') }}</p>
                 <div class="flex items-center gap-2 flex-shrink-0">
+                  <span v-for="tg in (conv.contact?.tags || []).slice(0, 2)" :key="tg.id" class="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] font-medium" :style="{ color: tg.color, backgroundColor: tg.color + '1f' }">{{ tg.name }}</span>
                   <span v-if="conv.assignee" class="hidden sm:inline text-[10px] text-nexus-500 truncate max-w-[8rem]" :title="$t('inbox.assignedTo', { name: conv.assignee.name })">👤 {{ conv.assignee.name }}</span>
                   <StatusBadge v-if="conv.status !== 'active'" :status="conv.status" />
                   <span v-if="conv.unread_count > 0" class="min-w-[20px] h-5 px-1.5 rounded-full bg-accent-cyan/15 text-accent-cyan text-[10px] font-bold flex items-center justify-center">{{ conv.unread_count }}</span>
@@ -77,6 +85,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 const props = defineProps({
   conversations: { type: Object, default: () => ({ data: [] }) },
   filters: { type: Object, default: () => ({}) },
+  tags: { type: Array, default: () => [] },
 });
 
 const search = ref(props.filters.search || '');
@@ -88,6 +97,7 @@ const statusFilters = [
 ];
 
 const activeAssigned = ref(props.filters.assigned || '');
+const activeTag = ref(props.filters.tag ? String(props.filters.tag) : '');
 const assignedFilters = [
   { label: 'inbox.everyone', value: '' },
   { label: 'inbox.mine', value: 'me' },
@@ -117,7 +127,7 @@ watch(search, (val) => {
 });
 
 function visit() {
-  const params = { search: search.value, status: activeStatus.value, assigned: activeAssigned.value };
+  const params = { search: search.value, status: activeStatus.value, assigned: activeAssigned.value, tag: activeTag.value };
   router.get('/inbox', Object.fromEntries(Object.entries(params).filter(([, v]) => v)), { preserveState: true });
 }
 

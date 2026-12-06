@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Validator;
 class AiExtractionService
 {
     /** Bump when the prompt or schema changes, so runs can be compared. */
-    public const PROMPT_VERSION = 'extraction-2026-12-v2';
+    public const PROMPT_VERSION = 'extraction-2026-12-v3';
 
     public function __construct(private OpenAiClient $ai) {}
 
@@ -60,6 +60,32 @@ class AiExtractionService
         }
     }
 
+    /** Fields an order cannot be shipped without. */
+    public const REQUIRED_FOR_ORDER = ['customer_name', 'phone_number', 'city', 'street_address', 'product_intent'];
+
+    /** Below this the model is unsure, and staff are asked to check closely. */
+    public const CONFIDENT = 0.7;
+
+    /**
+     * Adds what Nexus works out itself, not the model: which order fields are
+     * still missing, and whether staff must look closely before confirming.
+     * Every AI order is a draft either way; nothing is ever confirmed by AI.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function annotate(array $data): array
+    {
+        $missing = array_values(array_filter(self::REQUIRED_FOR_ORDER,
+            fn ($field) => empty($data[$field]) || $data[$field] === 'Unknown Product'));
+        $confidence = isset($data['confidence']) ? (float) $data['confidence'] : null;
+
+        return $data + [
+            'missing_fields' => $missing,
+            'requires_confirmation' => $missing !== [] || $confidence === null || $confidence < self::CONFIDENT,
+        ];
+    }
+
     /** JSON schema the model must follow (OpenAI structured outputs, strict mode). */
     public static function schema(): array
     {
@@ -68,7 +94,7 @@ class AiExtractionService
         return [
             'type' => 'object',
             'additionalProperties' => false,
-            'required' => ['customer_name', 'phone_number', 'city', 'neighborhood', 'street_address', 'product_intent', 'quantity', 'has_order_intent'],
+            'required' => ['customer_name', 'phone_number', 'city', 'neighborhood', 'street_address', 'product_intent', 'variant', 'quantity', 'delivery_notes', 'has_order_intent', 'confidence'],
             'properties' => [
                 'customer_name' => $text,
                 'phone_number' => $text,
@@ -76,8 +102,11 @@ class AiExtractionService
                 'neighborhood' => $text,
                 'street_address' => $text,
                 'product_intent' => $text,
+                'variant' => $text,
                 'quantity' => ['type' => ['integer', 'null']],
+                'delivery_notes' => $text,
                 'has_order_intent' => ['type' => 'boolean'],
+                'confidence' => ['type' => ['number', 'null']],
             ],
         ];
     }
@@ -104,12 +133,15 @@ class AiExtractionService
             'product_intent' => 'present|nullable|string|max:200',
             'quantity' => 'present|nullable|integer',
             'has_order_intent' => 'required|boolean',
+            'variant' => 'nullable|string|max:100',
+            'delivery_notes' => 'nullable|string|max:500',
+            'confidence' => 'nullable|numeric',
         ]);
         if ($validator->fails()) {
             return null;
         }
 
-        $clean = collect($validator->validated())->map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v)->all();
+        $clean = collect($validator->validated() + ['variant' => null, 'delivery_notes' => null, 'confidence' => null])->map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v)->all();
 
         // A phone number needs at least six digits; quantities stay sensible.
         if ($clean['phone_number'] !== null && strlen(preg_replace('/\D+/', '', $clean['phone_number'])) < 6) {
@@ -118,8 +150,11 @@ class AiExtractionService
         if ($clean['quantity'] !== null && ($clean['quantity'] < 1 || $clean['quantity'] > 100)) {
             $clean['quantity'] = null;
         }
+        if ($clean['confidence'] !== null) {
+            $clean['confidence'] = ($clean['confidence'] < 0 || $clean['confidence'] > 1) ? null : round((float) $clean['confidence'], 2);
+        }
 
-        return $clean;
+        return self::annotate($clean);
     }
 
     /**
@@ -181,7 +216,7 @@ class AiExtractionService
 
         if (! empty($data)) {
             $message->update([
-                'ai_extraction' => $data + ['source' => 'rules'],
+                'ai_extraction' => self::annotate($data + ['source' => 'rules', 'confidence' => null]),
                 'is_ai_processed' => true,
             ]);
         }
@@ -204,8 +239,11 @@ Expected JSON Schema:
   "neighborhood": "string or null",
   "street_address": "string or null",
   "product_intent": "string describing what they want to buy, or null",
+  "variant": "size, colour or other option they asked for, or null",
   "quantity": "number or null",
-  "has_order_intent": boolean
+  "delivery_notes": "delivery preferences or other instructions (e.g. call before, after 17:00), or null",
+  "has_order_intent": boolean,
+  "confidence": "number from 0 to 1: how sure you are that the values above are right"
 }
 
 EXTRACTION RULES & HINTS:
@@ -214,6 +252,10 @@ EXTRACTION RULES & HINTS:
 - Albanian Address Patterns: "rr.", "rruga" = street; "lagja", "lagjia" = neighborhood; "nr." = number; "adresa" = address.
 - Common Cities: Prishtina, Prizren, Peja, Gjilan, Ferizaj, Mitrovica, Gjakova, etc.
 - Phone Numbers: Look for formats starting with +383, 00383, or local prefixes like 044, 049, 045, 048, 043, 046. Customers may write them with or without spaces (e.g., 044 123 456).
+- Never guess. If a value is not written in the conversation, use null. Do not fill in a name, phone or address from general knowledge.
+- Variant: sizes (S, M, L, XL, 38, 40), colours (e zeze = black, e bardhe = white, e kuqe = red) and similar options go in "variant", not in the address.
+- Informal writing: customers write without diacritics ("ë" as "e", "ç" as "c"), with abbreviations ("nr", "rr", "tel") and spelling mistakes. Read them as meant.
+- Confidence: lower it when the message is ambiguous, mixes several orders, or you had to interpret slang.
 - Order Intent: Set "has_order_intent" to true ONLY if the customer explicitly indicates a desire to purchase or provides delivery details.
 PROMPT;
     }

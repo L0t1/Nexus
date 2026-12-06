@@ -26,6 +26,7 @@ class ProductController extends Controller
         $products = $request->user()->merchant->products()
             ->with('variants')
             ->when($request->input('search'), fn ($q, $search) => Search::apply($q, ['name', 'sku'], (string) $search))
+            ->when($request->input('category'), fn ($q, $category) => $q->where('category', (string) $category))
             ->when($request->input('stock') === 'low', fn ($q) => $q->where('track_stock', true)->whereRaw('stock - reserved <= 5'))
             ->latest()
             ->paginate(20)
@@ -33,7 +34,8 @@ class ProductController extends Controller
 
         return Inertia::render('Products/Index', [
             'products' => $products,
-            'filters' => $request->only(['search', 'stock']),
+            'filters' => $request->only(['search', 'stock', 'category']),
+            'categories' => $request->user()->merchant->products()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
         ]);
     }
 
@@ -170,6 +172,8 @@ class ProductController extends Controller
                 Rule::unique('products')->where(fn ($q) => $q->where('merchant_id', $merchantId)->whereNull('deleted_at'))->ignore($product?->id),
             ],
             'description' => 'nullable|string|max:5000',
+            'category' => 'nullable|string|max:100',
+            'cost_price' => 'nullable|numeric|min:0|max:1000000',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'price' => 'required|numeric|min:0|max:1000000',
             'stock' => 'nullable|integer|min:0|max:1000000',

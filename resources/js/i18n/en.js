@@ -154,6 +154,12 @@ export default {
     suggestReply: 'Draft a reply with AI',
     draftReady: 'AI draft ready. Check it and edit before you send; nothing was sent.',
     draftFailed: 'The AI could not write a draft.',
+    option: 'Option',
+    deliveryNotes: 'Delivery notes',
+    missing: 'Still missing',
+    checkClosely: 'AI was not sure. Check the details before confirming.',
+    addTag: 'Tag',
+    removeTag: 'Remove tag {name}',
   },
 
   // ─── Navigation ───────────────────────────────────
@@ -460,7 +466,7 @@ export default {
     title: 'AI Assistant',
     subtitle: 'Configure your AI auto-reply bot and business knowledge base.',
     proFeature: 'AI Assistant is a Pro feature',
-    proDesc: 'Upgrade to Pro or Ultimate to enable AI-powered auto-replies, automatic order detection, and a personalised knowledge base for your business.',
+    proDesc: 'Upgrade to Pro for AI order detection and reply drafts, or to Ultimate for AI auto-replies.',
     upgradeBtn: 'Upgrade to unlock →',
     autoReply: 'AI Auto-Reply',
     autoReplyDesc: 'When ON, the AI replies to customer messages automatically.',
@@ -509,6 +515,9 @@ export default {
     runsExtractions: 'Messages read for orders',
     runsFailed: 'Failed or rejected',
     runsTokens: 'Tokens used',
+    orderDetection: 'Order detection',
+    orderDetectionDesc: 'When ON, the AI reads incoming messages and prepares a draft order for you to check. Uses AI credits from your plan.',
+    autoReplyUltimate: 'AI auto-replies are part of the Ultimate plan.',
   },
 
   // ─── Analytics ────────────────────────────────────
@@ -531,6 +540,15 @@ export default {
     mostSold: 'Most Sold Products',
     sold: 'sold',
     returnRate: 'Return Rate',
+    codCollected: 'COD collected',
+    codCollectedHelp: 'Cash couriers paid to you in this period, from your settlements.',
+    codPending: 'COD with couriers',
+    codPendingHelp: 'Cash for delivered orders that couriers have collected and not yet paid to you, today.',
+    deliveryExpenses: 'Delivery costs',
+    deliveryExpensesHelp: 'Courier fees on orders confirmed in this period, returned orders included.',
+    retention: 'Returning customers',
+    retentionHelp: 'Customers who bought in this period and had bought before it.',
+    customersText: 'customers',
   },
 
   // ─── Dashboard ────────────────────────────────────
@@ -572,6 +590,15 @@ export default {
     delivered: 'Delivered',
     returned: 'Returned',
     search: 'Search orders, customers, phones or tracking numbers',
+    bulkActions: 'Bulk actions',
+    selectedCount: '{n} selected',
+    bulkMoveTo: 'Change status to…',
+    bulkApply: 'Apply',
+    clearSelection: 'Clear selection',
+    selectAll: 'Select all orders on this page',
+    selectOrder: 'Select order {n}',
+    bulkCancelTitle: 'Cancel these orders?',
+    bulkCancelMessage: '{n} orders will be cancelled and their reserved stock released. Cancelled orders cannot be reopened.',
   },
 
   // ─── Order Detail ──────────────────────────────────
@@ -659,6 +686,11 @@ export default {
     skuHint: 'Leave empty to auto-generate',
     namePlaceholder: 'e.g. Black hoodie',
     detailsPlaceholder: 'Material, sizes, care instructions…',
+    category: 'Category',
+    allCategories: 'All categories',
+    categoryPlaceholder: 'e.g. Hoodies',
+    costPrice: 'Cost price',
+    costPriceHelp: 'What one unit costs you. Only your team sees it.',
   },
 
   // ─── Contacts ───────────────────────────────────────
@@ -696,6 +728,8 @@ export default {
     unassigned: 'Unassigned',
     everyone: 'Everyone',
     assignedTo: 'Assigned to {name}',
+    tag: 'Tag',
+    allTags: 'All tags',
   },
 
   // ─── Settings ─────────────────────────────────────
@@ -1038,6 +1072,8 @@ export default {
     restock: 'Put the items back in stock',
     reason: 'Reason (optional)',
     viaForm: 'via order form "{name}"',
+    possibleDuplicate: 'Possible duplicate.',
+    possibleDuplicateHelp: 'The same phone number has other open orders from around the same time:',
   },
 
   inventory: {

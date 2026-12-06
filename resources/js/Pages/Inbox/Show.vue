@@ -20,6 +20,13 @@
                 <span v-if="conversation.contact?.city" class="opacity-50">·</span>
                 <span v-if="conversation.contact?.city">{{ conversation.contact.city }}</span>
               </div>
+              <div v-if="tags.length && conversation.contact" class="flex flex-wrap items-center gap-1 mt-1">
+                <button v-for="tg in contactTags" :key="tg.id" type="button" @click="toggleTag(tg.id)" class="px-1.5 py-0.5 rounded text-[10px] font-medium" :style="{ color: tg.color, backgroundColor: tg.color + '1f' }" :aria-label="$t('chat.removeTag', { name: tg.name })">{{ tg.name }} ×</button>
+                <select v-if="unusedTags.length" value="" @change="toggleTag($event.target.value); $event.target.value = ''" :aria-label="$t('chat.addTag')" class="bg-transparent text-[10px] text-nexus-500 hover:text-nexus-300 border border-dashed border-white/10 rounded px-1 py-0.5">
+                  <option value="">+ {{ $t('chat.addTag') }}</option>
+                  <option v-for="tg in unusedTags" :key="tg.id" :value="tg.id">{{ tg.name }}</option>
+                </select>
+              </div>
             </div>
           </div>
           <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
@@ -99,7 +106,11 @@
                 <div v-if="msg.ai_extraction.city" class="text-nexus-300">{{ $t('chat.city') }}: {{ msg.ai_extraction.city }}</div>
                 <div v-if="msg.ai_extraction.street_address" class="text-nexus-300">{{ $t('chat.address') }}: {{ msg.ai_extraction.street_address }}</div>
                 <div v-if="msg.ai_extraction.product_intent" class="text-nexus-300">{{ $t('chat.product') }}: {{ msg.ai_extraction.product_intent }}</div>
+                <div v-if="msg.ai_extraction.variant" class="text-nexus-300">{{ $t('chat.option') }}: {{ msg.ai_extraction.variant }}</div>
                 <div v-if="msg.ai_extraction.quantity" class="text-nexus-300">{{ $t('chat.quantity') }}: {{ msg.ai_extraction.quantity }}</div>
+                <div v-if="msg.ai_extraction.delivery_notes" class="text-nexus-300">{{ $t('chat.deliveryNotes') }}: {{ msg.ai_extraction.delivery_notes }}</div>
+                <div v-if="msg.ai_extraction.missing_fields?.length" class="text-accent-amber pt-1">{{ $t('chat.missing') }}: {{ msg.ai_extraction.missing_fields.map(missingLabel).join(', ') }}</div>
+                <div v-else-if="msg.ai_extraction.requires_confirmation" class="text-accent-amber pt-1">{{ $t('chat.checkClosely') }}</div>
               </div>
             </div>
           </div>
@@ -264,7 +275,16 @@ const props = defineProps({
   scheduledMessages: { type: Array, default: () => [] },
   notes: { type: Array, default: () => [] },
   team: { type: Array, default: () => [] },
+  tags: { type: Array, default: () => [] },
 });
+
+// Tags belong to the customer, so they show on every conversation with them.
+const contactTags = computed(() => props.conversation.contact?.tags || []);
+const unusedTags = computed(() => props.tags.filter((tg) => !contactTags.value.some((c) => c.id === tg.id)));
+function toggleTag(id) {
+  if (!id || !props.conversation.contact) return;
+  router.post(`/contacts/${props.conversation.contact.id}/tag`, { tag_id: Number(id) }, { preserveScroll: true, only: ['conversation', 'flash'] });
+}
 
 const messagesContainer = ref(null);
 let pollingInterval = null;
@@ -378,6 +398,9 @@ function openManualOrder() {
   showOrderPanel.value = true;
 }
 
+const missingLabels = { customer_name: 'chat.name', phone_number: 'chat.phone', city: 'chat.city', street_address: 'chat.address', product_intent: 'chat.product' };
+const missingLabel = (field) => (missingLabels[field] ? t(missingLabels[field]) : field);
+
 // Prefill from the latest AI extraction. Staff check every field before saving.
 function openSmartOrder() {
   const initial = contactDefaults();
@@ -388,6 +411,7 @@ function openSmartOrder() {
     if (ai.phone_number) initial.customer_phone = ai.phone_number;
     if (ai.city) initial.shipping_city = ai.city;
     if (ai.street_address) initial.shipping_street = ai.street_address;
+    if (ai.delivery_notes) initial.shipping_notes = ai.delivery_notes;
     const intent = typeof ai.product_intent === 'string' && ai.product_intent !== 'Unknown Product' ? ai.product_intent.toLowerCase() : '';
     const match = intent ? props.products.find((p) => p.name.toLowerCase().includes(intent) || intent.includes(p.name.toLowerCase())) : null;
     initial.items = [match

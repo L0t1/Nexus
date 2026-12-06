@@ -57,6 +57,12 @@
         </div>
       </div>
 
+      <div v-if="possibleDuplicates.length" class="rounded-xl border border-accent-amber/25 bg-accent-amber/5 px-4 py-3 text-sm text-nexus-200" role="status">
+        <span class="font-semibold text-accent-amber">{{ $t('orderShow.possibleDuplicate') }}</span>
+        {{ $t('orderShow.possibleDuplicateHelp') }}
+        <span v-for="(d, i) in possibleDuplicates" :key="d.id"><span v-if="i">, </span><Link :href="`/orders/${d.id}`" class="font-mono text-nexus-300 underline hover:text-nexus-100">{{ d.order_number }}</Link> <span class="text-nexus-500">({{ $t('statuses.' + d.fulfillment_status) }})</span></span>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Main -->
         <div class="lg:col-span-2 space-y-5 stagger-children">
@@ -355,7 +361,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue';
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { router, useForm, usePage, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
@@ -369,6 +375,7 @@ const props = defineProps({
   couriers: { type: Array, default: () => [] },
   catalog: { type: Array, default: () => [] },
   couponsEnabled: { type: Boolean, default: false },
+  possibleDuplicates: { type: Array, default: () => [] },
 });
 
 const money = (v) => formatMoney(v, props.order.currency || 'EUR');

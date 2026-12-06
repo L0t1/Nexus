@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
 use App\Exceptions\OrderException;
+use App\Http\Controllers\ExportController;
 use App\Models\Coupon;
 use App\Models\Courier;
 use App\Models\Merchant;
@@ -120,6 +121,95 @@ class OrderLifecycleTest extends TestCase
         $service->transition($order, OrderStatus::Cancelled, $owner);
         $this->expectException(OrderException::class);
         $service->transition($order->fresh(), OrderStatus::Confirmed, $owner);
+    }
+
+    public function test_bulk_status_moves_each_order_through_the_normal_checks(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner();
+        [, $other] = $this->merchantWithOwner();
+        $product = $this->product($merchant, ['stock' => 2]);
+        $service = app(OrderService::class);
+
+        $draftA = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]]), OrderSource::Manual, $owner, confirm: false);
+        $draftB = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]]), OrderSource::Manual, $owner, confirm: false);
+        $draftC = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]]), OrderSource::Manual, $owner, confirm: false);
+        $cancelled = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]]), OrderSource::Manual, $owner, confirm: false);
+        $service->transition($cancelled, OrderStatus::Cancelled, $owner);
+
+        // Two units in stock: two drafts confirm, the third and the cancelled one stay as they are.
+        $this->actingAs($owner)->post('/orders/bulk-status', [
+            'order_ids' => [$draftA->id, $draftB->id, $draftC->id, $cancelled->id], 'fulfillment_status' => 'confirmed',
+        ])->assertSessionHas('success')->assertSessionHas('error');
+
+        $this->assertSame(['confirmed', 'confirmed', 'draft', 'cancelled'],
+            [$draftA->fresh()->fulfillment_status, $draftB->fresh()->fulfillment_status, $draftC->fresh()->fulfillment_status, $cancelled->fresh()->fulfillment_status]);
+        $this->assertSame(2, $product->fresh()->reserved);
+
+        // Returns need a restock choice per order, and another shop's order is never touched.
+        $this->actingAs($owner)->post('/orders/bulk-status', ['order_ids' => [$draftA->id], 'fulfillment_status' => 'returned'])
+            ->assertSessionHasErrors('fulfillment_status');
+        $foreign = $service->create($other, $this->orderInput([['product_id' => $this->product($other)->id, 'qty' => 1]]), OrderSource::Manual, null, confirm: false);
+        $this->actingAs($owner)->post('/orders/bulk-status', ['order_ids' => [$draftC->id, $foreign->id], 'fulfillment_status' => 'cancelled'])
+            ->assertNotFound();
+        $this->assertSame('draft', $foreign->fresh()->fulfillment_status);
+        $this->assertSame('draft', $draftC->fresh()->fulfillment_status);
+    }
+
+    public function test_the_order_page_warns_about_a_likely_duplicate(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner();
+        $product = $this->product($merchant);
+        $service = app(OrderService::class);
+        $first = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]]), OrderSource::Manual, $owner);
+        $second = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]]), OrderSource::Manual, $owner, confirm: false);
+        $other = $service->create($merchant, $this->orderInput([['product_id' => $product->id, 'qty' => 1]], ['customer_phone' => '+38349000111']), OrderSource::Manual, $owner);
+
+        $dupes = fn (Order $o) => collect($this->actingAs($owner)->get("/orders/{$o->id}")->viewData('page')['props']['possibleDuplicates'])->pluck('id')->all();
+        $this->assertSame([$first->id], $dupes($second));
+        $this->assertSame([$second->id], $dupes($first));
+        $this->assertSame([], $dupes($other));
+
+        $service->transition($second, OrderStatus::Cancelled, $owner);
+        $this->assertSame([], $dupes($first), 'a cancelled order is no longer a duplicate');
+    }
+
+    public function test_products_keep_a_category_and_cost_price(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner();
+
+        $this->actingAs($owner)->post('/products', [
+            'name' => 'Hoodie', 'price' => 40, 'cost_price' => 18.5, 'category' => 'Hoodies', 'stock' => 3,
+        ])->assertSessionHasNoErrors();
+        $this->product($merchant, ['name' => 'Cap', 'category' => 'Hats']);
+
+        $product = Product::withoutGlobalScopes()->where('merchant_id', $merchant->id)->where('name', 'Hoodie')->firstOrFail();
+        $this->assertSame('Hoodies', $product->category);
+        $this->assertSame('18.50', $product->cost_price);
+
+        $this->actingAs($owner)->get('/products?category=Hoodies')->assertOk()
+            ->assertInertia(fn ($page) => $page->has('products.data', 1)->where('products.data.0.name', 'Hoodie')
+                ->where('categories', ['Hats', 'Hoodies']));
+
+        $this->actingAs($owner)->post('/products', ['name' => 'Bad', 'price' => 1, 'cost_price' => -1])
+            ->assertSessionHasErrors('cost_price');
+
+        $csv = $this->actingAs($owner)->get('/export/products')->streamedContent();
+        $this->assertStringContainsString('Category', $csv);
+        $this->assertStringContainsString('Hoodies', $csv);
+        $this->assertStringContainsString('18.50', $csv);
+    }
+
+    public function test_exports_never_hand_a_spreadsheet_a_formula(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner();
+        $this->product($merchant, ['name' => '=HYPERLINK("http://evil.test","x")', 'sku' => '@SUM(1)']);
+
+        $csv = $this->actingAs($owner)->get('/export/products')->streamedContent();
+
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringContainsString("'@SUM(1)", $csv);
+        $this->assertSame('+383 44 111 222', ExportController::safeCell('+383 44 111 222'));
+        $this->assertSame("'-1+cmd", ExportController::safeCell('-1+cmd'));
     }
 
     public function test_variants_track_their_own_stock(): void

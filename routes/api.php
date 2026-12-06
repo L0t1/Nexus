@@ -29,5 +29,7 @@ Route::prefix('widget/{key}')->middleware(['widget.cors', 'throttle:widget'])->g
     Route::post('/session', [WidgetController::class, 'session'])->name('widget.session');
     Route::get('/messages', [WidgetController::class, 'messages'])->name('widget.messages');
     Route::post('/messages', [WidgetController::class, 'send'])->middleware('throttle:widget-send')->name('widget.send');
+    Route::post('/attachments', [WidgetController::class, 'attach'])->middleware(['throttle:widget-send', 'throttle:widget-upload'])->name('widget.attach');
+    Route::get('/attachments/{message}', [WidgetController::class, 'attachment'])->middleware('signed')->whereNumber('message')->name('widget.attachment');
     Route::options('/{any?}', fn () => response()->noContent())->where('any', '.*');
 });

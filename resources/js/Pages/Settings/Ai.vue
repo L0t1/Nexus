@@ -7,7 +7,7 @@
       </div>
 
       <!-- Upgrade gate (Starter plan) -->
-      <div v-if="!hasAiChat" class="glass-glow rounded-2xl p-8 text-center border border-accent-violet/20">
+      <div v-if="!hasAi" class="glass-glow rounded-2xl p-8 text-center border border-accent-violet/20">
         <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-violet to-accent-cyan flex items-center justify-center text-white text-2xl mx-auto mb-4">🤖</div>
         <h3 class="text-lg font-bold text-nexus-100 mb-2">{{ $t('aiAssistant.proFeature') }}</h3>
         <p class="text-sm text-nexus-400 max-w-md mx-auto mb-5">{{ $t('aiAssistant.proDesc') }}</p>
@@ -17,13 +17,23 @@
       <template v-else>
         <!-- ── Toggle & Usage ──────────────────────────────────── -->
         <div class="glass-glow rounded-2xl overflow-hidden">
-          <div class="px-6 py-4 border-b border-white/[0.04] flex items-center justify-between">
+          <div class="px-6 py-4 border-b border-white/[0.04] flex items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-semibold text-nexus-200">{{ $t('aiAssistant.orderDetection') }}</h3>
+              <p class="text-xs text-nexus-500 mt-0.5">{{ $t('aiAssistant.orderDetectionDesc') }}</p>
+            </div>
+            <button @click="toggleExtraction" :disabled="toggling" role="switch" :aria-checked="extractionEnabled" :aria-label="$t('aiAssistant.orderDetection')"
+              :class="['relative inline-flex h-7 w-12 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none', extractionEnabled ? 'bg-gradient-to-r from-accent-emerald to-accent-cyan' : 'bg-white/10']">
+              <span :class="['pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-lg transform transition-transform duration-200 ease-in-out', extractionEnabled ? 'translate-x-5' : 'translate-x-0']" />
+            </button>
+          </div>
+          <div class="px-6 py-4 border-b border-white/[0.04] flex items-center justify-between gap-4">
             <div>
               <h3 class="text-sm font-semibold text-nexus-200">{{ $t('aiAssistant.autoReply') }}</h3>
-              <p class="text-xs text-nexus-500 mt-0.5">{{ $t('aiAssistant.autoReplyDesc') }}</p>
+              <p class="text-xs text-nexus-500 mt-0.5">{{ hasAiChat ? $t('aiAssistant.autoReplyDesc') : $t('aiAssistant.autoReplyUltimate') }}</p>
             </div>
             <!-- Toggle switch -->
-            <button @click="toggleAi" :disabled="toggling"
+            <button v-if="hasAiChat" @click="toggleAi" :disabled="toggling" role="switch" :aria-checked="aiEnabled" :aria-label="$t('aiAssistant.autoReply')"
               :class="['relative inline-flex h-7 w-12 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none', aiEnabled ? 'bg-gradient-to-r from-accent-emerald to-accent-cyan' : 'bg-white/10']">
               <span :class="['pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-lg transform transition-transform duration-200 ease-in-out', aiEnabled ? 'translate-x-5' : 'translate-x-0']" />
             </button>
@@ -195,16 +205,19 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 
 const page = usePage();
 const merchant = computed(() => page.props.auth?.merchant);
+const hasAi = computed(() => merchant.value?.features?.includes('ai_extraction'));
 const hasAiChat = computed(() => merchant.value?.features?.includes('ai_chat'));
 
 const props = defineProps({
   ai_enabled:  { type: Boolean, default: false },
+  ai_extraction_enabled: { type: Boolean, default: true },
   ai_settings: { type: Object,  default: () => ({}) },
   usage:       { type: Object,  default: () => ({ used: 0, limit: null, remaining: null }) },
   runs:        { type: Object,  default: () => ({ by_purpose: {}, failed: 0, tokens: 0, cost_usd: 0, recent_errors: [] }) },
 });
 
 const aiEnabled = ref(props.ai_enabled);
+const extractionEnabled = ref(props.ai_extraction_enabled);
 const toggling  = ref(false);
 
 const usagePercent = computed(() => {
@@ -242,6 +255,15 @@ function addFaq() {
 
 function removeFaq(index) {
   form.value.faqs.splice(index, 1);
+}
+
+function toggleExtraction() {
+  toggling.value = true;
+  router.post('/settings/ai/extraction', {}, {
+    preserveScroll: true,
+    onSuccess: () => { extractionEnabled.value = !extractionEnabled.value; },
+    onFinish: () => { toggling.value = false; },
+  });
 }
 
 // ── Toggle ─────────────────────────────────────────────────────────────────

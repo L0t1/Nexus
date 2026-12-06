@@ -14,6 +14,7 @@ use App\Services\OrderService;
 use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -71,7 +72,30 @@ class OrderController extends Controller
                 : [],
             'catalog' => $order->status() === OrderStatus::Draft ? self::catalogFor($merchant) : [],
             'couponsEnabled' => $merchant->hasFeature('coupons'),
+            'possibleDuplicates' => $this->possibleDuplicates($order),
         ]);
+    }
+
+    /**
+     * Other open orders from the same phone number within three days of this
+     * one: a customer who wrote twice, or an order entered twice. Staff decide.
+     *
+     * @return Collection<int, Order>
+     */
+    private function possibleDuplicates(Order $order): Collection
+    {
+        if (blank($order->customer_phone) || ! $order->status()->isOpen()) {
+            return collect();
+        }
+
+        return Order::where('merchant_id', $order->merchant_id)
+            ->whereKeyNot($order->id)
+            ->where('customer_phone', $order->customer_phone)
+            ->whereIn('fulfillment_status', [OrderStatus::Draft->value, OrderStatus::Confirmed->value])
+            ->whereBetween('created_at', [$order->created_at->copy()->subDays(3), $order->created_at->copy()->addDays(3)])
+            ->orderBy('created_at')
+            ->limit(5)
+            ->get(['id', 'order_number', 'fulfillment_status', 'total', 'currency', 'created_at']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -145,6 +169,43 @@ class OrderController extends Controller
         }
 
         return back()->with('success', 'Order updated.');
+    }
+
+    /** Statuses that make sense for many orders at once. Returns need a restock choice per order. */
+    public const BULK_STATUSES = ['confirmed', 'dispatched', 'delivered', 'cancelled'];
+
+    /**
+     * Moves several orders through the normal one-by-one transition, each in
+     * its own transaction. An order that cannot move (wrong status, no stock,
+     * plan limit) is left as it is and reported; the others still move.
+     */
+    public function bulkStatus(Request $request): RedirectResponse
+    {
+        $merchant = $request->user()->merchant;
+        $validated = $request->validate([
+            'order_ids' => 'required|array|min:1|max:100',
+            'order_ids.*' => 'integer|distinct',
+            'fulfillment_status' => ['required', Rule::in(self::BULK_STATUSES)],
+        ]);
+        $to = OrderStatus::from($validated['fulfillment_status']);
+
+        $orders = $merchant->orders()->whereIn('id', $validated['order_ids'])->orderBy('id')->get();
+        abort_if($orders->count() !== count($validated['order_ids']), 404);
+
+        $moved = 0;
+        $skipped = [];
+        foreach ($orders as $order) {
+            try {
+                $this->orders->transition($order, $to, $request->user(), ['reason' => 'Bulk update']);
+                $moved++;
+            } catch (OrderException $e) {
+                $skipped[] = "#{$order->order_number}: {$e->getMessage()}";
+            }
+        }
+
+        $response = back()->with('success', trans_choice(':count order updated.|:count orders updated.', $moved, ['count' => $moved]));
+
+        return $skipped === [] ? $response : $response->with('error', 'Not changed: '.implode(' ', array_slice($skipped, 0, 5)).(count($skipped) > 5 ? ' (and '.(count($skipped) - 5).' more)' : ''));
     }
 
     public function dispatch(Request $request, Order $order): RedirectResponse

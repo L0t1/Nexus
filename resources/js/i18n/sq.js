@@ -154,6 +154,12 @@ export default {
     suggestReply: 'Shkruaj një draft me AI',
     draftReady: 'Drafti i AI është gati. Kontrollojeni dhe ndryshojeni para se ta dërgoni; asgjë nuk u dërgua.',
     draftFailed: 'AI nuk arriti të shkruajë një draft.',
+    option: 'Opsioni',
+    deliveryNotes: 'Shënime për dërgesën',
+    missing: 'Mungon ende',
+    checkClosely: 'AI nuk ishte i sigurt. Kontrolloni të dhënat para se ta konfirmoni.',
+    addTag: 'Etiketë',
+    removeTag: 'Hiq etiketën {name}',
   },
 
   // ─── Navigation ───────────────────────────────────
@@ -460,7 +466,7 @@ export default {
     title: 'Asistenti AI',
     subtitle: 'Konfiguroni robotin tuaj të auto-përgjigjes me AI dhe bazën e njohurive të biznesit.',
     proFeature: 'Asistenti AI është një veçori Pro',
-    proDesc: 'Përmirësoni në Pro ose Ultimate për të aktivizuar auto-përgjigjet me AI, zbulimin automatik të porosive dhe një bazë njohurish të personalizuar për biznesin tuaj.',
+    proDesc: 'Kaloni në Pro për zbulimin e porosive dhe drafte përgjigjesh me AI, ose në Ultimate për auto-përgjigje me AI.',
     upgradeBtn: 'Përmirëso për ta zhbllokuar →',
     autoReply: 'Auto-Përgjigje me AI',
     autoReplyDesc: 'Kur është AKTIV, AI u përgjigjet mesazheve të klientëve automatikisht.',
@@ -509,6 +515,9 @@ export default {
     runsExtractions: 'Mesazhe të lexuara për porosi',
     runsFailed: 'Të dështuara ose të refuzuara',
     runsTokens: 'Tokenë të përdorur',
+    orderDetection: 'Zbulimi i porosive',
+    orderDetectionDesc: 'Kur është ON, AI lexon mesazhet hyrëse dhe përgatit një draft porosie për ta kontrolluar. Përdor kreditet AI të planit tuaj.',
+    autoReplyUltimate: 'Auto-përgjigjet me AI janë pjesë e planit Ultimate.',
   },
 
   // ─── Analytics ────────────────────────────────────
@@ -531,6 +540,15 @@ export default {
     mostSold: 'Produktet më të Shitura',
     sold: 'shitur',
     returnRate: 'Shkalla e Kthimit',
+    codCollected: 'Para në dorë të arkëtuara',
+    codCollectedHelp: 'Paratë që korrierët ju kanë paguar në këtë periudhë, sipas barazimeve.',
+    codPending: 'Para te korrierët',
+    codPendingHelp: 'Paratë për porositë e dorëzuara që korrierët i kanë marrë dhe ende s\'jua kanë dhënë, sot.',
+    deliveryExpenses: 'Kostot e dërgesës',
+    deliveryExpensesHelp: 'Tarifat e korrierit për porositë e konfirmuara në këtë periudhë, përfshirë ato të kthyera.',
+    retention: 'Klientë që kthehen',
+    retentionHelp: 'Klientë që blenë në këtë periudhë dhe kishin blerë edhe më parë.',
+    customersText: 'klientë',
   },
 
   // ─── Dashboard ────────────────────────────────────
@@ -572,6 +590,15 @@ export default {
     delivered: 'Dorëzuar',
     returned: 'Kthyer',
     search: 'Kërko porosi, klientë, telefona ose numra gjurmimi',
+    bulkActions: 'Veprime në grup',
+    selectedCount: '{n} të zgjedhura',
+    bulkMoveTo: 'Ndrysho statusin në…',
+    bulkApply: 'Zbato',
+    clearSelection: 'Hiq zgjedhjen',
+    selectAll: 'Zgjidh të gjitha porositë në këtë faqe',
+    selectOrder: 'Zgjidh porosinë {n}',
+    bulkCancelTitle: 'Të anulohen këto porosi?',
+    bulkCancelMessage: '{n} porosi do të anulohen dhe stoku i rezervuar do të lirohet. Porositë e anuluara nuk mund të rihapen.',
   },
 
   // ─── Order Detail ──────────────────────────────────
@@ -659,6 +686,11 @@ export default {
     skuHint: 'Lini bosh për gjenerim automatik',
     namePlaceholder: 'p.sh. Duks i zi',
     detailsPlaceholder: 'Materiali, masat, udhëzimet e larjes…',
+    category: 'Kategoria',
+    allCategories: 'Të gjitha kategoritë',
+    categoryPlaceholder: 'p.sh. Duksa',
+    costPrice: 'Çmimi i kostos',
+    costPriceHelp: 'Sa ju kushton një copë. E sheh vetëm ekipi juaj.',
   },
 
   // ─── Contacts ───────────────────────────────────────
@@ -696,6 +728,8 @@ export default {
     unassigned: 'Pa caktuar',
     everyone: 'Të gjitha',
     assignedTo: 'Caktuar te {name}',
+    tag: 'Etiketa',
+    allTags: 'Të gjitha etiketat',
   },
 
   // ─── Settings ─────────────────────────────────────
@@ -1038,6 +1072,8 @@ export default {
     restock: 'Ktheji artikujt në stok',
     reason: 'Arsyeja (opsionale)',
     viaForm: 'nga formulari "{name}"',
+    possibleDuplicate: 'Mund të jetë e dyfishtë.',
+    possibleDuplicateHelp: 'I njëjti numër telefoni ka porosi të tjera të hapura nga e njëjta kohë:',
   },
 
   inventory: {

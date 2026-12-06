@@ -89,6 +89,18 @@ class AiSettingsController extends Controller
         return back()->with('success', "AI auto-reply {$status}.");
     }
 
+    /**
+     * Turn AI order detection on incoming messages on or off.
+     */
+    public function toggleExtraction(Request $request): RedirectResponse
+    {
+        $merchant = $request->user()->merchant;
+        $enabled = $merchant->ai_extraction_enabled === false;
+        $merchant->update(['ai_extraction_enabled' => $enabled]);
+
+        return back()->with('success', $enabled ? 'AI order detection is on.' : 'AI order detection is off.');
+    }
+
     /** This month's AI calls in the merchant's time zone: counts, failures and estimated cost. */
     private function runSummary(Merchant $merchant): array
     {
