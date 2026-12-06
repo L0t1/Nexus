@@ -135,6 +135,21 @@ export default {
     windowClosedWhatsapp: 'Klienti shkroi për herë të fundit më shumë se 24 orë më parë. WhatsApp dorëzon vetëm mesazhe shabllon të miratuara derisa klienti të shkruajë përsëri, prandaj një përgjigje e zakonshme do të dështojë.',
     windowClosedMeta: 'Klienti shkroi për herë të fundit më shumë se 24 orë më parë. Meta i refuzon përgjigjet e zakonshme derisa klienti të shkruajë përsëri.',
     windowClosing: 'Dritarja 24-orëshe e përgjigjes mbyllet për {time}. Pas kësaj nuk mund të përgjigjeni derisa klienti të shkruajë përsëri.',
+    status: 'Statusi i bisedës',
+    status_active: 'Aktive',
+    status_pending: 'Në pritje',
+    status_resolved: 'E zgjidhur',
+    status_archived: 'E arkivuar',
+    assignee: 'Caktuar te',
+    unassigned: 'Pa caktuar',
+    me: '{name} (unë)',
+    notes: 'Shënime',
+    notesHelp: 'I sheh vetëm ekipi juaj. Nuk i dërgohen kurrë klientit.',
+    notePlaceholder: 'Shto një shënim për ekipin… (Ctrl+Enter për ta ruajtur)',
+    addNote: 'Shto shënim',
+    formerMember: 'Ish-anëtar i ekipit',
+    noNotes: 'Ende pa shënime.',
+    noteFailed: 'Shënimi nuk u ruajt.',
   },
 
   // ─── Navigation ───────────────────────────────────
@@ -665,6 +680,10 @@ export default {
     unreadConversations: 'bisedë(a) të palexuara',
     ordersAwaiting: 'porosi në pritje të veprimit',
     codCollect: 'Pagesa për tu mbledhur',
+    mine: 'Të miat',
+    unassigned: 'Pa caktuar',
+    everyone: 'Të gjitha',
+    assignedTo: 'Caktuar te {name}',
   },
 
   // ─── Team Activity ────────────────────────────────

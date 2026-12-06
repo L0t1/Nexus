@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Contact;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,14 +17,7 @@ class ContactController extends Controller
 
         $contacts = $merchant->contacts()
             ->with('tags:id,name,color')
-            ->when($request->input('search'), function ($q, $search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('city', 'like', "%{$search}%");
-                });
-            })
+            ->when($request->input('search'), fn ($q, $search) => Search::apply($q, ['name', 'phone', 'email', 'city'], (string) $search))
             ->when($request->input('platform'), fn ($q, $p) => $q->where('platform', $p))
             ->when($request->input('tag'), function ($q, $tagId) {
                 $q->whereHas('tags', fn ($t) => $t->where('tags.id', $tagId));

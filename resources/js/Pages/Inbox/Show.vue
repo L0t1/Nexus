@@ -4,7 +4,7 @@
       <!-- Chat area -->
       <div class="flex-1 glass-glow rounded-2xl flex flex-col overflow-hidden">
         <!-- Header -->
-        <div class="px-5 py-3.5 border-b border-white/[0.04] flex items-center justify-between">
+        <div class="px-5 py-3.5 border-b border-white/[0.04] flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <button @click="$inertia.visit('/inbox')" class="p-1.5 rounded-lg hover:bg-surface-hover text-nexus-500 hover:text-nexus-300 transition-all">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
@@ -27,7 +27,16 @@
               <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               <span class="hidden sm:inline">{{ $t('chat.delete') }}</span>
             </button>
-            <StatusBadge :status="conversation.status" />
+            <select :value="conversation.status" @change="setStatus($event.target.value)" :aria-label="$t('chat.status')" class="input-premium text-xs" style="width:auto;padding:0.375rem 1.75rem 0.375rem 0.625rem">
+              <option v-for="s in ['active', 'pending', 'resolved', 'archived']" :key="s" :value="s">{{ $t('chat.status_' + s) }}</option>
+            </select>
+            <select :value="conversation.assigned_to ?? ''" @change="assign($event.target.value)" :aria-label="$t('chat.assignee')" class="input-premium text-xs" style="width:auto;max-width:10rem;padding:0.375rem 1.75rem 0.375rem 0.625rem">
+              <option value="">{{ $t('chat.unassigned') }}</option>
+              <option v-for="u in team" :key="u.id" :value="u.id">{{ u.id === $page.props.auth?.user?.id ? $t('chat.me', { name: u.name }) : u.name }}</option>
+            </select>
+            <button @click="toggleNotes" :class="['btn-secondary text-xs py-1.5 px-2 sm:px-3 flex items-center gap-1 sm:gap-1.5', showNotesPanel ? 'ring-1 ring-accent-amber/40' : '']" :title="$t('chat.notes')">
+              <span>🗒️</span> <span class="hidden sm:inline">{{ $t('chat.notes') }}</span><span v-if="notes.length" class="text-[10px] text-accent-amber font-semibold">{{ notes.length }}</span>
+            </button>
             <button @click="openManualOrder" class="btn-secondary text-xs py-1.5 px-2 sm:px-3 flex items-center gap-1 sm:gap-1.5">
               <span>✍️</span> <span class="hidden sm:inline">{{ $t('chat.manualOrder') }}</span>
             </button>
@@ -159,6 +168,35 @@
           </div>
         </div>
       </Transition>
+
+      <!-- Notes Panel: internal, never sent to the customer -->
+      <div v-if="showNotesPanel" @click="showNotesPanel = false" class="fixed inset-0 bg-black/60 z-40 lg:hidden"></div>
+      <Transition enter-active-class="transition ease-out duration-200" enter-from-class="opacity-0 translate-x-full lg:translate-x-4" enter-to-class="opacity-100 translate-x-0" leave-active-class="transition ease-in duration-150" leave-from-class="opacity-100 translate-x-0" leave-to-class="opacity-0 translate-x-full lg:translate-x-4">
+        <div v-if="showNotesPanel" class="fixed inset-y-0 right-0 w-full sm:w-96 z-50 glass-strong border-l border-white/[0.04] flex flex-col lg:static lg:z-auto lg:border-0 lg:glass-glow lg:rounded-2xl lg:h-full flex-shrink-0 shadow-2xl lg:shadow-none">
+          <div class="px-5 py-3.5 border-b border-white/[0.04] flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-nexus-200 flex items-center gap-2"><span>🗒️</span> {{ $t('chat.notes') }}</h3>
+              <p class="text-[10px] text-nexus-600 mt-0.5">{{ $t('chat.notesHelp') }}</p>
+            </div>
+            <button @click="showNotesPanel = false" :aria-label="$t('common.close')" class="text-nexus-600 hover:text-nexus-300 transition-colors"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+          </div>
+          <form @submit.prevent="addNote" class="p-4 border-b border-white/[0.04] space-y-2">
+            <textarea v-model="noteText" rows="3" maxlength="2000" :placeholder="$t('chat.notePlaceholder')" class="input-premium text-sm resize-none" @keydown.enter.ctrl.prevent="addNote" @keydown.enter.meta.prevent="addNote"></textarea>
+            <p v-if="noteError" class="text-xs text-accent-rose">{{ noteError }}</p>
+            <div class="flex justify-end"><button type="submit" :disabled="!noteText.trim() || savingNote" class="btn-primary text-xs py-1.5 px-3 disabled:opacity-50">{{ $t('chat.addNote') }}</button></div>
+          </form>
+          <div class="flex-1 overflow-y-auto p-4 space-y-3">
+            <div v-for="note in notes" :key="note.id" class="rounded-xl bg-accent-amber/[0.06] border border-accent-amber/15 p-3">
+              <p class="text-sm text-nexus-200 whitespace-pre-line break-words">{{ note.body }}</p>
+              <div class="mt-2 flex items-center justify-between text-[10px] text-nexus-600">
+                <span>{{ note.author?.name || $t('chat.formerMember') }} · {{ formatNoteTime(note.created_at) }}</span>
+                <button v-if="canDeleteNote(note)" @click="deleteNote(note)" class="hover:text-accent-rose transition-colors">{{ $t('chat.delete') }}</button>
+              </div>
+            </div>
+            <p v-if="!notes.length" class="text-xs text-nexus-600 text-center py-6">{{ $t('chat.noNotes') }}</p>
+          </div>
+        </div>
+      </Transition>
       <!-- Delete Confirm Modal -->
       <ConfirmModal 
         :show="showDeleteModal" 
@@ -200,10 +238,9 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PlatformIcon from '@/Components/PlatformIcon.vue';
-import StatusBadge from '@/Components/StatusBadge.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import OrderEditor from '@/Components/OrderEditor.vue';
 import { requestJson } from '@/lib/http';
@@ -220,6 +257,8 @@ const props = defineProps({
   couponsEnabled: { type: Boolean, default: false },
   templates: { type: Array, default: () => [] },
   scheduledMessages: { type: Array, default: () => [] },
+  notes: { type: Array, default: () => [] },
+  team: { type: Array, default: () => [] },
 });
 
 const messagesContainer = ref(null);
@@ -279,7 +318,7 @@ onMounted(() => {
     const el = messagesContainer.value;
     const nearBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 120 : true;
     router.reload({
-      only: ['messages', 'orders', 'replyWindow', 'stats'],
+      only: ['messages', 'orders', 'replyWindow', 'conversation', 'notes'],
       preserveScroll: true,
       preserveState: true,
       onSuccess: () => {
@@ -353,6 +392,55 @@ function openSmartOrder() {
   orderInitial.value = initial;
   editorKey.value++;
   showOrderPanel.value = true;
+}
+
+// ─── Teamwork: status, assignment, internal notes ───
+const page = usePage();
+const showNotesPanel = ref(false);
+const noteText = ref('');
+const noteError = ref('');
+const savingNote = ref(false);
+
+watch(showOrderPanel, (open) => { if (open) showNotesPanel.value = false; });
+
+function toggleNotes() {
+  showNotesPanel.value = !showNotesPanel.value;
+  if (showNotesPanel.value) showOrderPanel.value = false;
+}
+
+function setStatus(status) {
+  router.patch(`/inbox/${props.conversation.id}/status`, { status }, { preserveScroll: true, preserveState: true, only: ['conversation'] });
+}
+
+function assign(userId) {
+  router.patch(`/inbox/${props.conversation.id}/assign`, { user_id: userId === '' ? null : Number(userId) }, { preserveScroll: true, preserveState: true, only: ['conversation', 'errors'] });
+}
+
+function addNote() {
+  if (!noteText.value.trim() || savingNote.value) return;
+  savingNote.value = true;
+  noteError.value = '';
+  router.post(`/inbox/${props.conversation.id}/notes`, { body: noteText.value }, {
+    preserveScroll: true,
+    preserveState: true,
+    only: ['notes', 'errors'],
+    onSuccess: () => { noteText.value = ''; },
+    onError: (errors) => { noteError.value = errors.body || t('chat.noteFailed'); },
+    onFinish: () => { savingNote.value = false; },
+  });
+}
+
+function canDeleteNote(note) {
+  const user = page.props.auth?.user;
+  return user && (note.user_id === user.id || user.roles?.includes('admin'));
+}
+
+function deleteNote(note) {
+  router.delete(`/inbox/notes/${note.id}`, { preserveScroll: true, preserveState: true, only: ['notes'] });
+}
+
+function formatNoteTime(d) {
+  return d ? new Date(d).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 }
 
 function sendReply() {

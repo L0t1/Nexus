@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Notifications\AiQuotaWarning;
 use App\Support\Entitlements;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -69,6 +70,12 @@ class Merchant extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** Everyone who works in this shop: the owner and their agents. */
+    public function team(): Builder
+    {
+        return User::query()->where(fn ($q) => $q->where('merchant_id', $this->id)->orWhere('id', $this->user_id));
     }
 
     public function staff(): HasMany

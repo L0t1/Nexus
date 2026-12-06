@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Services\InventoryService;
 use App\Services\ProductService;
+use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,10 +25,7 @@ class ProductController extends Controller
     {
         $products = $request->user()->merchant->products()
             ->with('variants')
-            ->when($request->input('search'), function ($q, $search) {
-                $like = '%'.addcslashes($search, '%_\\').'%';
-                $q->where(fn ($s) => $s->where('name', 'like', $like)->orWhere('sku', 'like', $like));
-            })
+            ->when($request->input('search'), fn ($q, $search) => Search::apply($q, ['name', 'sku'], (string) $search))
             ->when($request->input('stock') === 'low', fn ($q) => $q->where('track_stock', true)->whereRaw('stock - reserved <= 5'))
             ->latest()
             ->paginate(20)

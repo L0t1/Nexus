@@ -130,6 +130,10 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
             ->middleware('throttle:60,1');
         Route::post('/inbox/messages/{message}/retry', [InboxController::class, 'retry'])->name('inbox.retry');
         Route::get('/inbox/media/{message}', [InboxController::class, 'media'])->name('inbox.media');
+        Route::patch('/inbox/{conversation}/assign', [InboxController::class, 'assign'])->name('inbox.assign');
+        Route::patch('/inbox/{conversation}/status', [InboxController::class, 'updateStatus'])->name('inbox.status');
+        Route::post('/inbox/{conversation}/notes', [InboxController::class, 'storeNote'])->name('inbox.notes.store');
+        Route::delete('/inbox/notes/{note}', [InboxController::class, 'destroyNote'])->name('inbox.notes.destroy');
     });
 
     // Orders

@@ -135,6 +135,21 @@ export default {
     windowClosedWhatsapp: 'The customer last wrote more than 24 hours ago. WhatsApp only delivers approved template messages until they write again, so a normal reply will fail.',
     windowClosedMeta: 'The customer last wrote more than 24 hours ago. Meta refuses normal replies until they write again.',
     windowClosing: 'The 24-hour reply window closes in {time}. After that you can\'t reply until the customer writes again.',
+    status: 'Conversation status',
+    status_active: 'Active',
+    status_pending: 'Pending',
+    status_resolved: 'Resolved',
+    status_archived: 'Archived',
+    assignee: 'Assigned to',
+    unassigned: 'Unassigned',
+    me: '{name} (me)',
+    notes: 'Notes',
+    notesHelp: 'Only your team sees these. They are never sent to the customer.',
+    notePlaceholder: 'Add a note for your team… (Ctrl+Enter to save)',
+    addNote: 'Add note',
+    formerMember: 'Former team member',
+    noNotes: 'No notes yet.',
+    noteFailed: 'The note could not be saved.',
   },
 
   // ─── Navigation ───────────────────────────────────
@@ -665,6 +680,10 @@ export default {
     unreadConversations: 'unread conversation(s)',
     ordersAwaiting: 'orders awaiting action',
     codCollect: 'COD to collect',
+    mine: 'Mine',
+    unassigned: 'Unassigned',
+    everyone: 'Everyone',
+    assignedTo: 'Assigned to {name}',
   },
 
   // ─── Team Activity ────────────────────────────────

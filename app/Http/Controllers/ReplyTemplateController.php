@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ReplyTemplate;
+use App\Support\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,16 +35,10 @@ class ReplyTemplateController extends Controller
     {
         $merchant = $request->user()->merchant;
         $query = trim((string) $request->input('q', ''));
-        $like = '%'.addcslashes($query, '%_').'%';
 
         // The OR is grouped so it can never widen the merchant constraint.
         $templates = $merchant->replyTemplates()
-            ->when($query !== '', function ($q) use ($like) {
-                $q->where(function ($w) use ($like) {
-                    $w->where('shortcut', 'like', $like)
-                        ->orWhere('name', 'like', $like);
-                });
-            })
+            ->when($query !== '', fn ($q) => Search::apply($q, ['shortcut', 'name'], $query))
             ->orderByDesc('usage_count')
             ->take(10)
             ->get(['id', 'shortcut', 'name', 'body', 'category']);

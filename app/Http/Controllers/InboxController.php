@@ -7,10 +7,14 @@ use App\Channels\ChannelRegistry;
 use App\Models\ActivityLog;
 use App\Models\Channel;
 use App\Models\Conversation;
+use App\Models\ConversationNote;
 use App\Models\Message;
+use App\Models\User;
 use App\Services\OutboundMessageService;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -25,12 +29,16 @@ class InboxController extends Controller
 
         $query = $merchant->conversations()
             ->with(['contact:id,name,phone,platform,city', 'assignee:id,name'])
-            ->when($request->input('status'), fn ($q, $status) => $q->where('status', $status))
+            ->when($request->input('status'), fn ($q, $status) => $status === 'closed'
+                ? $q->whereIn('status', ['resolved', 'archived'])
+                : $q->where('status', $status))
+            ->when($request->input('assigned'), fn ($q, $assigned) => match ($assigned) {
+                'me' => $q->where('assigned_to', $request->user()->id),
+                'unassigned' => $q->whereNull('assigned_to'),
+                default => $q,
+            })
             ->when($request->input('platform'), fn ($q, $platform) => $q->forPlatform($platform))
-            ->when($request->input('search'), function ($q, $search) {
-                $q->whereHas('contact', fn ($c) => $c->where('name', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%"));
-            });
+            ->when(trim((string) $request->input('search')), fn ($q, $search) => $q->whereHas('contact', fn ($c) => Search::apply($c, ['name', 'phone'], $search)));
 
         if ($hasPriorityInbox) {
             $query->withCount(['orders' => fn ($q) => $q->where('fulfillment_status', 'delivered')])
@@ -44,7 +52,7 @@ class InboxController extends Controller
 
         return Inertia::render('Inbox/Index', [
             'conversations' => $conversations,
-            'filters' => $request->only(['status', 'platform', 'search']),
+            'filters' => $request->only(['status', 'platform', 'search', 'assigned']),
         ]);
     }
 
@@ -79,7 +87,65 @@ class InboxController extends Controller
                 ->where('status', 'pending')
                 ->orderBy('scheduled_at')
                 ->get(),
+            'notes' => fn () => $conversation->notes()->with('author:id,name')->latest()->limit(100)->get(),
+            'team' => fn () => $merchant->team()->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /** Assign the conversation to a team member, or clear the assignment. */
+    public function assign(Request $request, Conversation $conversation): RedirectResponse
+    {
+        $merchant = $request->user()->merchant;
+        abort_unless($conversation->belongsToMerchant($merchant), 404);
+
+        $validated = $request->validate([
+            'user_id' => ['nullable', 'integer', Rule::in($merchant->team()->pluck('id')->all())],
+        ]);
+        $assignee = isset($validated['user_id']) ? User::find($validated['user_id']) : null;
+
+        $conversation->update(['assigned_to' => $assignee?->id]);
+
+        ActivityLog::record($merchant->id, 'conversation.assigned', $assignee
+            ? "Assigned the conversation with {$conversation->contact?->name} to {$assignee->name}."
+            : "Unassigned the conversation with {$conversation->contact?->name}.", 'Conversation', $conversation->id, ['assignee' => $assignee?->name]);
+
+        return back();
+    }
+
+    public function updateStatus(Request $request, Conversation $conversation): RedirectResponse
+    {
+        abort_unless($conversation->belongsToMerchant($request->user()->merchant), 404);
+
+        $validated = $request->validate(['status' => 'required|in:active,pending,resolved,archived']);
+        $conversation->update(['status' => $validated['status']]);
+
+        return back();
+    }
+
+    public function storeNote(Request $request, Conversation $conversation): RedirectResponse
+    {
+        abort_unless($conversation->belongsToMerchant($request->user()->merchant), 404);
+
+        $validated = $request->validate(['body' => 'required|string|max:2000']);
+        $conversation->notes()->create([
+            'merchant_id' => $conversation->merchant_id,
+            'user_id' => $request->user()->id,
+            'body' => trim($validated['body']),
+        ]);
+
+        return back();
+    }
+
+    /** Authors remove their own notes; admins can remove any. */
+    public function destroyNote(Request $request, ConversationNote $note): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless((int) $note->merchant_id === (int) $user->merchant?->id, 404);
+        abort_unless((int) $note->user_id === (int) $user->id || $user->hasRole('admin'), 403);
+
+        $note->delete();
+
+        return back();
     }
 
     public function reply(Request $request, Conversation $conversation, OutboundMessageService $outbound): RedirectResponse

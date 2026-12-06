@@ -11,6 +11,7 @@ use App\Models\Courier;
 use App\Models\Merchant;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,15 +31,7 @@ class OrderController extends Controller
             ->when($request->input('status'), fn ($q, $s) => $q->where('fulfillment_status', $s))
             ->when($request->input('payment'), fn ($q, $p) => $q->where('payment_status', $p))
             ->when($request->input('source'), fn ($q, $s) => $q->where('source', $s))
-            ->when($request->input('search'), function ($q, $search) {
-                $like = '%'.addcslashes($search, '%_\\').'%';
-                $q->where(function ($sub) use ($like) {
-                    $sub->where('order_number', 'like', $like)
-                        ->orWhere('customer_name', 'like', $like)
-                        ->orWhere('customer_phone', 'like', $like)
-                        ->orWhere('tracking_number', 'like', $like);
-                });
-            })
+            ->when($request->input('search'), fn ($q, $search) => Search::apply($q, ['order_number', 'customer_name', 'customer_phone', 'tracking_number'], (string) $search))
             ->latest()
             ->paginate(25)
             ->withQueryString();
