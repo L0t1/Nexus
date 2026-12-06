@@ -105,7 +105,8 @@ class AiRunsTest extends TestCase
 
     public function test_agents_get_a_draft_and_nothing_is_sent(): void
     {
-        [$owner, $merchant] = $this->merchantWithOwner('ultimate');
+        // Pro sells "AI reply suggestions", so drafts work from Pro upwards.
+        [$owner, $merchant] = $this->merchantWithOwner('pro');
         $message = $this->inbound($merchant, 'A e keni kapelen ne te zeze?');
         $this->openAi(['Po, e kemi. Cmimi eshte 12 EUR.'], 800, 20);
 
@@ -119,9 +120,9 @@ class AiRunsTest extends TestCase
 
     public function test_drafts_need_the_ai_plan_and_the_shop_own_conversation(): void
     {
-        [$pro, $proShop] = $this->merchantWithOwner('pro');
-        $proMessage = $this->inbound($proShop, 'Hello');
-        $this->actingAs($pro)->postJson("/inbox/{$proMessage->conversation_id}/suggest-reply")->assertStatus(403);
+        [$starter, $starterShop] = $this->merchantWithOwner('starter');
+        $starterMessage = $this->inbound($starterShop, 'Hello');
+        $this->actingAs($starter)->postJson("/inbox/{$starterMessage->conversation_id}/suggest-reply")->assertStatus(403);
 
         [, $merchant] = $this->merchantWithOwner('ultimate');
         $message = $this->inbound($merchant, 'Hello');

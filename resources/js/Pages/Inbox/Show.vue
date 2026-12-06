@@ -405,7 +405,7 @@ const page = usePage();
 const replyBox = ref(null);
 const suggesting = ref(false);
 const draftNotice = ref(null);
-const aiDrafts = computed(() => page.props.auth?.merchant?.features?.includes('ai_chat'));
+const aiDrafts = computed(() => page.props.auth?.merchant?.features?.includes('ai_assist'));
 
 function growReply() {
   const el = replyBox.value;

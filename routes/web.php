@@ -135,7 +135,7 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
         Route::post('/inbox/{conversation}/notes', [InboxController::class, 'storeNote'])->name('inbox.notes.store');
         Route::delete('/inbox/notes/{note}', [InboxController::class, 'destroyNote'])->name('inbox.notes.destroy');
         Route::post('/inbox/{conversation}/suggest-reply', [InboxController::class, 'suggestReply'])
-            ->middleware(['feature:ai_chat', 'throttle:20,1'])
+            ->middleware(['feature:ai_assist', 'throttle:20,1'])
             ->name('inbox.suggest-reply');
     });
 
