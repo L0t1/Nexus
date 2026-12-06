@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Channel;
+use App\Models\Scopes\MerchantScope;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,7 +17,7 @@ class WidgetCors
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $channel = Channel::withoutGlobalScopes()
+        $channel = Channel::withoutGlobalScope(MerchantScope::class)
             ->where('platform', 'webchat')
             ->where('webhook_key', (string) $request->route('key'))
             ->where('is_active', true)

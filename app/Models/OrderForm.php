@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToMerchant;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -58,7 +59,7 @@ class OrderForm extends Model
      */
     public function productsQuery(): Builder
     {
-        return Product::withoutGlobalScopes()
+        return Product::withoutGlobalScope(MerchantScope::class)
             ->where('merchant_id', $this->merchant_id)
             ->sellable()
             ->when($this->product_ids !== null, fn ($q) => $q->whereIn('id', $this->product_ids));
@@ -79,7 +80,7 @@ class OrderForm extends Model
         $base = Str::limit($base, 60, '');
         do {
             $slug = $base.'-'.Str::lower(Str::random(5));
-        } while (static::withoutGlobalScopes()->withTrashed()->where('slug', $slug)->exists());
+        } while (static::withoutGlobalScope(MerchantScope::class)->withTrashed()->where('slug', $slug)->exists());
 
         return $slug;
     }

@@ -8,6 +8,7 @@ use App\Channels\Meta\MetaWebhookProcessor;
 use App\Channels\Telegram\TelegramWebhookProcessor;
 use App\Models\Channel;
 use App\Models\Merchant;
+use App\Models\Scopes\MerchantScope;
 use App\Services\ConversationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -53,7 +54,7 @@ class SimulateWebhook extends Command
 
         $channel = $platform === 'webchat'
             ? $connector->enableWebChat($merchant)
-            : Channel::withoutGlobalScopes()->where('merchant_id', $merchant->id)->where('platform', $platform)->where('is_active', true)->first();
+            : Channel::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)->where('platform', $platform)->where('is_active', true)->first();
 
         if (! $channel) {
             $this->error("{$merchant->business_name} has no active {$platform} channel. Connect one, or use --platform=webchat.");

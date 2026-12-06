@@ -7,6 +7,7 @@ use App\Models\FollowUpLog;
 use App\Models\FollowUpSequence;
 use App\Models\Merchant;
 use App\Models\Order;
+use App\Models\Scopes\MerchantScope;
 use App\Services\OutboundMessageService;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -39,7 +40,7 @@ class RunFollowUps extends Command
         $this->recordConversions();
 
         $sent = 0;
-        $sequences = FollowUpSequence::withoutGlobalScopes()->where('is_active', true)->get();
+        $sequences = FollowUpSequence::withoutGlobalScope(MerchantScope::class)->where('is_active', true)->get();
 
         foreach ($sequences as $sequence) {
             $merchant = Merchant::find($sequence->merchant_id);
@@ -65,7 +66,7 @@ class RunFollowUps extends Command
         $due = now()->subHours($sequence->delay_hours);
         $oldest = $due->copy()->subHours(self::LOOKBACK_HOURS);
 
-        $query = Conversation::withoutGlobalScopes()
+        $query = Conversation::withoutGlobalScope(MerchantScope::class)
             ->where('merchant_id', $sequence->merchant_id)
             ->whereNotNull('channel_id')
             ->where('platform', '!=', 'manual')
@@ -136,10 +137,10 @@ class RunFollowUps extends Command
                 ->whereColumn('orders.created_at', '>=', 'follow_up_logs.sent_at')
                 ->whereNull('orders.deleted_at'))
             ->each(function (FollowUpLog $log) {
-                $order = Order::withoutGlobalScopes()->where('conversation_id', $log->conversation_id)
+                $order = Order::withoutGlobalScope(MerchantScope::class)->where('conversation_id', $log->conversation_id)
                     ->where('created_at', '>=', $log->sent_at)->oldest()->first();
                 $log->forceFill(['status' => 'converted', 'converted_at' => $order->created_at ?? Carbon::now()])->save();
-                FollowUpSequence::withoutGlobalScopes()->whereKey($log->sequence_id)->increment('converted_count');
+                FollowUpSequence::withoutGlobalScope(MerchantScope::class)->whereKey($log->sequence_id)->increment('converted_count');
             });
     }
 }

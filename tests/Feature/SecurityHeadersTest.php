@@ -12,7 +12,8 @@ class SecurityHeadersTest extends TestCase
             $this->get($path)
                 ->assertHeader('X-Content-Type-Options', 'nosniff')
                 ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
-                ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+                ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+                ->assertHeader('Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
         }
     }
 

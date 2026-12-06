@@ -8,6 +8,7 @@ use App\Enums\ChannelStatus;
 use App\Enums\Platform;
 use App\Models\Channel;
 use App\Models\Merchant;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -191,7 +192,7 @@ class ChannelConnector
             throw new ChannelConnectionException('Could not subscribe Nexus to the WhatsApp Business Account: '.$e->getMessage());
         }
 
-        $existing = Channel::withoutGlobalScopes()->where('platform', 'whatsapp')->where('external_id', $number['id'])->first();
+        $existing = Channel::withoutGlobalScope(MerchantScope::class)->where('platform', 'whatsapp')->where('external_id', $number['id'])->first();
         $pin = $existing?->credentials['registration_pin'] ?? (string) random_int(100000, 999999);
 
         $channel = $this->upsert($merchant, 'whatsapp', (string) $number['id'], [
@@ -278,7 +279,7 @@ class ChannelConnector
 
     public function enableWebChat(Merchant $merchant): Channel
     {
-        $channel = Channel::withoutGlobalScopes()->firstOrNew([
+        $channel = Channel::withoutGlobalScope(MerchantScope::class)->firstOrNew([
             'platform' => 'webchat',
             'external_id' => 'web-'.$merchant->id,
         ]);
@@ -325,7 +326,7 @@ class ChannelConnector
     public function upsert(Merchant $merchant, string $platform, string $externalId, array $attributes): Channel
     {
         return DB::transaction(function () use ($merchant, $platform, $externalId, $attributes) {
-            $channel = Channel::withoutGlobalScopes()
+            $channel = Channel::withoutGlobalScope(MerchantScope::class)
                 ->where('platform', $platform)
                 ->where('external_id', $externalId)
                 ->lockForUpdate()

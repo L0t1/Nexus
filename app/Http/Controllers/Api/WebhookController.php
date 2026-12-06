@@ -6,6 +6,7 @@ use App\Channels\Meta\MetaWebhookProcessor;
 use App\Channels\Telegram\TelegramWebhookProcessor;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -79,7 +80,7 @@ class WebhookController extends Controller
      */
     public function telegram(Request $request, string $key, TelegramWebhookProcessor $processor): JsonResponse
     {
-        $channel = Channel::withoutGlobalScopes()
+        $channel = Channel::withoutGlobalScope(MerchantScope::class)
             ->where('platform', 'telegram')
             ->where('webhook_key', $key)
             ->where('is_active', true)

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Merchant;
 use App\Models\Product;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -18,8 +19,11 @@ class StorefrontController extends Controller
         $merchant = Merchant::where('business_slug', $slug)
             ->where('is_active', true)
             ->firstOrFail();
+        // The storefront is a Pro feature; a shop without it has no public page.
+        abort_unless($merchant->hasFeature('storefront'), 404);
 
-        $products = Product::where('merchant_id', $merchant->id)
+        // Public page: a signed-in visitor from another shop must still see this shop's products.
+        $products = Product::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)
             ->sellable()
             ->orderBy('name')
             ->get(['id', 'name', 'description', 'price', 'image_path', 'stock', 'reserved', 'track_stock'])

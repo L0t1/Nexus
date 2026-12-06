@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Merchant;
 use App\Models\ScheduledMessage;
+use App\Models\Scopes\MerchantScope;
 use App\Models\User;
 use App\Services\OutboundMessageService;
 use Illuminate\Console\Command;
@@ -22,7 +23,7 @@ class SendScheduledMessages extends Command
 
     public function handle(OutboundMessageService $outbound): int
     {
-        $ids = ScheduledMessage::withoutGlobalScopes()->due()
+        $ids = ScheduledMessage::withoutGlobalScope(MerchantScope::class)->due()
             ->orderBy('scheduled_at')
             ->limit((int) $this->option('limit'))
             ->pluck('id');
@@ -31,7 +32,7 @@ class SendScheduledMessages extends Command
 
         foreach ($ids as $id) {
             $result = DB::transaction(function () use ($id, $outbound) {
-                $scheduled = ScheduledMessage::withoutGlobalScopes()->lockForUpdate()->find($id);
+                $scheduled = ScheduledMessage::withoutGlobalScope(MerchantScope::class)->lockForUpdate()->find($id);
                 if (! $scheduled || $scheduled->status !== 'pending') {
                     return null;
                 }
@@ -42,7 +43,7 @@ class SendScheduledMessages extends Command
                     return false;
                 }
 
-                $conversation = $scheduled->conversation()->withoutGlobalScopes()->first();
+                $conversation = $scheduled->conversation()->withoutGlobalScope(MerchantScope::class)->first();
                 $author = $scheduled->created_by ? User::find($scheduled->created_by) : null;
                 $message = $outbound->send($conversation, $scheduled->body, $author);
 
@@ -71,7 +72,7 @@ class SendScheduledMessages extends Command
             return 'The account is not active.';
         }
 
-        $conversation = $scheduled->conversation()->withoutGlobalScopes()->first();
+        $conversation = $scheduled->conversation()->withoutGlobalScope(MerchantScope::class)->first();
         if (! $conversation || $conversation->merchant_id !== $scheduled->merchant_id) {
             return 'The conversation no longer exists.';
         }

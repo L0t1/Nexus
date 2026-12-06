@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\OrderForm;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -39,7 +40,7 @@ class OrderFormController extends Controller
         $merchant = $request->user()->merchant;
         $data = $this->validated($request, $merchant->id);
         $wanted = isset($data['slug']) ? strtolower($data['slug']) : null;
-        $data['slug'] = $wanted && ! OrderForm::withoutGlobalScopes()->withTrashed()->where('slug', $wanted)->exists()
+        $data['slug'] = $wanted && ! OrderForm::withoutGlobalScope(MerchantScope::class)->withTrashed()->where('slug', $wanted)->exists()
             ? $wanted
             : OrderForm::uniqueSlug($wanted ?? $merchant->business_name ?? $data['title']);
 

@@ -11,6 +11,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Scopes\MerchantScope;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -109,7 +110,7 @@ class ConversationService
      */
     public function markReadUntil(Channel $channel, string $senderId, ?CarbonInterface $watermark = null, ?string $externalMessageId = null): void
     {
-        $conversation = Conversation::withoutGlobalScopes()
+        $conversation = Conversation::withoutGlobalScope(MerchantScope::class)
             ->where('channel_id', $channel->id)
             ->where('external_thread_id', $senderId)
             ->first();
@@ -147,7 +148,7 @@ class ConversationService
     {
         $channel = $in->channel;
 
-        $contact = Contact::withoutGlobalScopes()->withTrashed()->firstOrCreate(
+        $contact = Contact::withoutGlobalScope(MerchantScope::class)->withTrashed()->firstOrCreate(
             ['merchant_id' => $channel->merchant_id, 'external_id' => $in->senderId, 'platform' => $channel->platform],
             [
                 'name' => $in->senderName ?: ($channel->platform === 'webchat' ? 'Website visitor' : 'Unknown customer'),
@@ -177,7 +178,7 @@ class ConversationService
         $channel = $in->channel;
         $thread = $in->threadKey();
 
-        $conversation = Conversation::withoutGlobalScopes()->withTrashed()
+        $conversation = Conversation::withoutGlobalScope(MerchantScope::class)->withTrashed()
             ->where('channel_id', $channel->id)
             ->where('external_thread_id', $thread)
             ->lockForUpdate()
@@ -185,7 +186,7 @@ class ConversationService
 
         // Conversations created before channels existed have no channel_id.
         if (! $conversation) {
-            $conversation = Conversation::withoutGlobalScopes()->withTrashed()
+            $conversation = Conversation::withoutGlobalScope(MerchantScope::class)->withTrashed()
                 ->where('merchant_id', $channel->merchant_id)
                 ->whereNull('channel_id')
                 ->where('platform', $channel->platform)
@@ -228,7 +229,7 @@ class ConversationService
 
     private function afterInbound(Message $message): void
     {
-        $conversation = $message->conversation()->withoutGlobalScopes()->first();
+        $conversation = $message->conversation()->withoutGlobalScope(MerchantScope::class)->first();
         $merchant = $conversation?->merchant;
 
         if (! $merchant || ! filled($message->body)) {

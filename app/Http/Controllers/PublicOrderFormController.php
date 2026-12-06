@@ -10,6 +10,7 @@ use App\Models\Merchant;
 use App\Models\Order;
 use App\Models\OrderForm;
 use App\Models\Product;
+use App\Models\Scopes\MerchantScope;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,7 +120,7 @@ class PublicOrderFormController extends Controller
         }
 
         $idempotencyKey = 'form-'.$form->id.'-'.$validated['token'];
-        $existing = Order::withoutGlobalScopes()->where('merchant_id', $merchant->id)->where('idempotency_key', $idempotencyKey)->first();
+        $existing = Order::withoutGlobalScope(MerchantScope::class)->withTrashed()->where('merchant_id', $merchant->id)->where('idempotency_key', $idempotencyKey)->first();
         if ($existing) {
             return $this->toThanks($form, $existing);
         }
@@ -177,7 +178,7 @@ class PublicOrderFormController extends Controller
     {
         [$form, $merchant] = $this->resolve($slug);
 
-        $record = Order::withoutGlobalScopes()
+        $record = Order::withoutGlobalScope(MerchantScope::class)
             ->where('merchant_id', $merchant->id)
             ->where('order_form_id', $form->id)
             ->where('order_number', $order)
@@ -204,7 +205,7 @@ class PublicOrderFormController extends Controller
     /** @return array{0: OrderForm, 1: Merchant} */
     private function resolve(string $slug): array
     {
-        $form = OrderForm::withoutGlobalScopes()->where('slug', $slug)->where('is_active', true)->firstOrFail();
+        $form = OrderForm::withoutGlobalScope(MerchantScope::class)->where('slug', $slug)->where('is_active', true)->firstOrFail();
         $merchant = Merchant::whereKey($form->merchant_id)->where('is_active', true)->firstOrFail();
         abort_unless($merchant->hasFeature('order_forms'), 404);
 
@@ -215,7 +216,7 @@ class PublicOrderFormController extends Controller
     private function availabilityError(Merchant $merchant, array $items): ?array
     {
         foreach ($items as $i => $item) {
-            $product = Product::withoutGlobalScopes()->where('merchant_id', $merchant->id)->find($item['product_id']);
+            $product = Product::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)->find($item['product_id']);
             if (! $product) {
                 return ["items.{$i}.product_id" => 'This product is no longer available.'];
             }
@@ -239,7 +240,7 @@ class PublicOrderFormController extends Controller
     {
         $digits = preg_replace('/\D+/', '', $data['customer_phone']);
 
-        $contact = Contact::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+        $contact = Contact::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)
             ->where(fn ($q) => $q->where('phone', $data['customer_phone'])
                 ->orWhere(fn ($q) => $q->where('platform', 'form')->where('external_id', 'form:'.$digits)))
             ->first();
@@ -254,7 +255,7 @@ class PublicOrderFormController extends Controller
             return $contact;
         }
 
-        return Contact::withoutGlobalScopes()->create([
+        return Contact::withoutGlobalScope(MerchantScope::class)->create([
             'merchant_id' => $merchant->id,
             'platform' => 'form',
             'external_id' => 'form:'.$digits,

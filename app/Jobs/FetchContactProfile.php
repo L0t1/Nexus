@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Channels\Meta\MessengerAdapter;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -24,8 +25,8 @@ class FetchContactProfile implements ShouldQueue
 
     public function handle(MessengerAdapter $messenger): void
     {
-        $contact = Contact::withoutGlobalScopes()->find($this->contactId);
-        $channel = Channel::withoutGlobalScopes()->find($this->channelId);
+        $contact = Contact::withoutGlobalScope(MerchantScope::class)->find($this->contactId);
+        $channel = Channel::withoutGlobalScope(MerchantScope::class)->find($this->channelId);
 
         if (! $contact || ! $channel || $contact->merchant_id !== $channel->merchant_id) {
             return;

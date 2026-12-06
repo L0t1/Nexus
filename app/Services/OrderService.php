@@ -17,6 +17,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Scopes\MerchantScope;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class OrderService
     public function create(Merchant $merchant, array $input, OrderSource $source, ?User $user = null, bool $confirm = true, bool $trustPrices = false): Order
     {
         if (! empty($input['idempotency_key'])) {
-            $existing = Order::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+            $existing = Order::withoutGlobalScope(MerchantScope::class)->withTrashed()->where('merchant_id', $merchant->id)
                 ->where('idempotency_key', $input['idempotency_key'])->first();
             if ($existing) {
                 return $existing;
@@ -115,7 +116,7 @@ class OrderService
         } catch (UniqueConstraintViolationException $e) {
             // Same idempotency key submitted twice at the same moment.
             if (! empty($input['idempotency_key'])) {
-                return Order::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+                return Order::withoutGlobalScope(MerchantScope::class)->withTrashed()->where('merchant_id', $merchant->id)
                     ->where('idempotency_key', $input['idempotency_key'])->firstOrFail();
             }
             throw $e;
@@ -186,7 +187,7 @@ class OrderService
 
         DB::transaction(function () use ($order, $to, $user, $options, &$from) {
             $order->refresh();
-            $order = Order::withoutGlobalScopes()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $order = Order::withoutGlobalScope(MerchantScope::class)->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $from = $order->status();
 
             if (! $from->canTransitionTo($to)) {
@@ -353,10 +354,10 @@ class OrderService
         }
 
         $productIds = collect($items)->pluck('product_id')->filter()->unique();
-        $products = Product::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+        $products = Product::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)
             ->whereIn('id', $productIds)->get()->keyBy('id');
         $variantIds = collect($items)->pluck('variant_id')->filter()->unique();
-        $variants = ProductVariant::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+        $variants = ProductVariant::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)
             ->whereIn('id', $variantIds)->get()->keyBy('id');
 
         $lines = [];
@@ -438,7 +439,7 @@ class OrderService
             return;
         }
 
-        $coupon = Coupon::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+        $coupon = Coupon::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)
             ->whereRaw('UPPER(code) = ?', [mb_strtoupper($code)])->lockForUpdate()->first();
         if (! $coupon || ! $coupon->isValid()) {
             throw new OrderException('This coupon code is not valid.', 'coupon_code');
@@ -483,7 +484,7 @@ class OrderService
         }
         $deleted = CouponUsage::where('coupon_id', $order->coupon_id)->where('order_id', $order->id)->delete();
         if ($deleted) {
-            Coupon::withoutGlobalScopes()->whereKey($order->coupon_id)->where('usage_count', '>', 0)->decrement('usage_count');
+            Coupon::withoutGlobalScope(MerchantScope::class)->whereKey($order->coupon_id)->where('usage_count', '>', 0)->decrement('usage_count');
         }
     }
 
@@ -527,7 +528,7 @@ class OrderService
 
     private function contactFor(Order $order): ?Contact
     {
-        return $order->contact_id ? Contact::withoutGlobalScopes()->find($order->contact_id) : null;
+        return $order->contact_id ? Contact::withoutGlobalScope(MerchantScope::class)->find($order->contact_id) : null;
     }
 
     private function decrementContactStats(Order $order): void

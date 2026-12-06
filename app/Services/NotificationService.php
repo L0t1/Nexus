@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Conversation;
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\Scopes\MerchantScope;
 
 /**
  * Order status messages to customers.
@@ -67,10 +68,10 @@ class NotificationService
 
     private function conversationFor(Order $order): ?Conversation
     {
-        $query = Conversation::withoutGlobalScopes()
+        $query = Conversation::withoutGlobalScope(MerchantScope::class)
             ->where('merchant_id', $order->merchant_id)
             ->whereNotNull('channel_id')
-            ->whereHas('channel', fn ($q) => $q->withoutGlobalScopes()->where('is_active', true));
+            ->whereHas('channel', fn ($q) => $q->withoutGlobalScope(MerchantScope::class)->where('is_active', true));
 
         if ($order->conversation_id) {
             $conversation = (clone $query)->whereKey($order->conversation_id)->first();

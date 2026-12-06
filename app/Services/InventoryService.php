@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Scopes\MerchantScope;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -115,10 +116,10 @@ class InventoryService
      */
     public function syncProductTotals(Product $product): void
     {
-        $sums = ProductVariant::withoutGlobalScopes()->where('product_id', $product->id)
+        $sums = ProductVariant::withoutGlobalScope(MerchantScope::class)->where('product_id', $product->id)
             ->selectRaw('COALESCE(SUM(stock),0) as stock, COALESCE(SUM(reserved),0) as reserved')->first();
 
-        Product::withoutGlobalScopes()->whereKey($product->id)->update([
+        Product::withoutGlobalScope(MerchantScope::class)->whereKey($product->id)->update([
             'stock' => (int) $sums->stock,
             'reserved' => (int) $sums->reserved,
         ]);
@@ -140,10 +141,10 @@ class InventoryService
             $productIds = $lines->pluck('product_id')->filter()->unique()->sort()->values();
             $variantIds = $lines->pluck('product_variant_id')->filter()->unique()->sort()->values();
 
-            $products = Product::withoutGlobalScopes()->withTrashed()
+            $products = Product::withoutGlobalScope(MerchantScope::class)->withTrashed()
                 ->where('merchant_id', $order->merchant_id)
                 ->whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $variants = ProductVariant::withoutGlobalScopes()->withTrashed()
+            $variants = ProductVariant::withoutGlobalScope(MerchantScope::class)->withTrashed()
                 ->where('merchant_id', $order->merchant_id)
                 ->whereIn('id', $variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
@@ -161,9 +162,9 @@ class InventoryService
     /** @return array{0: Product, 1: ?ProductVariant} */
     private function lockOne(Product $product, ?ProductVariant $variant): array
     {
-        $product = Product::withoutGlobalScopes()->withTrashed()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+        $product = Product::withoutGlobalScope(MerchantScope::class)->withTrashed()->whereKey($product->id)->lockForUpdate()->firstOrFail();
         if ($variant) {
-            $variant = ProductVariant::withoutGlobalScopes()->withTrashed()->whereKey($variant->id)->lockForUpdate()->firstOrFail();
+            $variant = ProductVariant::withoutGlobalScope(MerchantScope::class)->withTrashed()->whereKey($variant->id)->lockForUpdate()->firstOrFail();
         }
 
         return [$product, $variant];
@@ -171,7 +172,7 @@ class InventoryService
 
     private function needsVariant(Product $product, ?ProductVariant $variant): bool
     {
-        return ! $variant && ProductVariant::withoutGlobalScopes()->where('product_id', $product->id)->exists();
+        return ! $variant && ProductVariant::withoutGlobalScope(MerchantScope::class)->where('product_id', $product->id)->exists();
     }
 
     private function guardVariantChoice(Product $product, ?ProductVariant $variant, OrderItem $line): void
@@ -200,7 +201,7 @@ class InventoryService
             ])->save();
         }
 
-        return StockMovement::withoutGlobalScopes()->create([
+        return StockMovement::withoutGlobalScope(MerchantScope::class)->create([
             'merchant_id' => $product->merchant_id,
             'product_id' => $product->id,
             'product_variant_id' => $variant?->id,

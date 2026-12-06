@@ -24,6 +24,11 @@ class SecurityHeaders
         if (! $headers->has('X-Frame-Options')) {
             $headers->set('X-Frame-Options', 'SAMEORIGIN');
         }
+        // A narrow policy that cannot break Vite, Inertia or inline styles, but
+        // stops <base> hijacking, plugins and framing by other sites.
+        if (! $headers->has('Content-Security-Policy')) {
+            $headers->set('Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
+        }
         if ($request->isSecure()) {
             $headers->set('Strict-Transport-Security', 'max-age=31536000');
         }

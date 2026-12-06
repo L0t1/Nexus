@@ -121,8 +121,14 @@ class CsatController extends Controller
         $survey = CsatSurvey::where('token', $token)->firstOrFail();
         $survey->load('order:id,order_number', 'merchant:id,business_name');
 
+        // A public page: send only what it shows, never internal ids.
         return Inertia::render('Csat/Feedback', [
-            'survey' => $survey,
+            'survey' => [
+                'token' => $survey->token,
+                'status' => $survey->status,
+                'order' => $survey->order ? ['order_number' => $survey->order->order_number] : null,
+                'merchant' => $survey->merchant ? ['business_name' => $survey->merchant->business_name] : null,
+            ],
         ]);
     }
 

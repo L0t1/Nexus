@@ -8,6 +8,7 @@ use App\Enums\MessageStatus;
 use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -45,8 +46,8 @@ class SendOutboundMessage implements ShouldQueue
             return; // Already sent, cancelled or deleted.
         }
 
-        $conversation = Conversation::withoutGlobalScopes()->with('contact')->find($this->conversation->id);
-        $channel = $conversation?->channel_id ? Channel::withoutGlobalScopes()->find($conversation->channel_id) : null;
+        $conversation = Conversation::withoutGlobalScope(MerchantScope::class)->with('contact')->find($this->conversation->id);
+        $channel = $conversation?->channel_id ? Channel::withoutGlobalScope(MerchantScope::class)->find($conversation->channel_id) : null;
 
         if (! $conversation || ! $channel || $channel->merchant_id !== $conversation->merchant_id) {
             $this->fail($message, 'This conversation has no connected channel to send through.');

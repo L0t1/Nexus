@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Platform;
 use App\Models\Merchant;
+use App\Models\Scopes\MerchantScope;
 use App\Models\User;
 
 /**
@@ -86,7 +87,7 @@ class Entitlements
     {
         $countable = array_map(fn (Platform $p) => $p->value, array_filter(Platform::cases(), fn (Platform $p) => $p->countsTowardLimit()));
 
-        return $this->merchant->channels()->withoutGlobalScopes()
+        return $this->merchant->channels()->withoutGlobalScope(MerchantScope::class)
             ->where('merchant_id', $this->merchant->id)
             ->where('is_active', true)
             ->whereIn('platform', $countable)

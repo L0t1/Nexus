@@ -65,6 +65,24 @@ class OrderFormTest extends TestCase
                 ->where('products.0.max', 5));
     }
 
+    public function test_deleted_products_cannot_be_seen_or_ordered(): void
+    {
+        [, $merchant] = $this->merchantWithOwner();
+        $form = $this->form($merchant);
+        $this->product($merchant, ['name' => 'Still sold']);
+        $deleted = $this->product($merchant, ['name' => 'Deleted']);
+        $deleted->delete();
+
+        $this->get("/f/{$form->slug}")
+            ->assertInertia(fn ($page) => $page->has('products', 1)->where('products.0.name', 'Still sold'));
+        $this->get("/shop/{$merchant->business_slug}")
+            ->assertInertia(fn ($page) => $page->has('products', 1)->where('products.0.name', 'Still sold'));
+
+        $this->post("/f/{$form->slug}", $this->submission([['product_id' => $deleted->id, 'quantity' => 1]]))
+            ->assertSessionHasErrors();
+        $this->assertSame(0, Order::withoutGlobalScopes()->count());
+    }
+
     public function test_submission_creates_a_draft_with_catalogue_prices(): void
     {
         [, $merchant] = $this->merchantWithOwner();

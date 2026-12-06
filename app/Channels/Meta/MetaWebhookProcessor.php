@@ -7,6 +7,7 @@ use App\Channels\StatusUpdate;
 use App\Jobs\FetchContactProfile;
 use App\Models\Channel;
 use App\Models\Message;
+use App\Models\Scopes\MerchantScope;
 use App\Services\ConversationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
@@ -244,7 +245,7 @@ class MetaWebhookProcessor
             return null;
         }
 
-        $channel = Channel::withoutGlobalScopes()
+        $channel = Channel::withoutGlobalScope(MerchantScope::class)
             ->where('platform', $platform)
             ->where('external_id', $accountId)
             ->where('is_active', true)

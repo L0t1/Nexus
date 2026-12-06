@@ -7,6 +7,7 @@ use App\Models\Courier;
 use App\Models\CourierSettlement;
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\Scopes\MerchantScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -107,7 +108,7 @@ class DeliveryController extends Controller
         ]);
 
         $settlement = DB::transaction(function () use ($validated, $merchant, $request) {
-            $orders = Order::withoutGlobalScopes()->where('merchant_id', $merchant->id)
+            $orders = Order::withoutGlobalScope(MerchantScope::class)->where('merchant_id', $merchant->id)
                 ->whereIn('id', $validated['order_ids'])
                 ->where('courier_id', $validated['courier_id'])
                 ->codPending()
