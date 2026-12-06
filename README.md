@@ -1,39 +1,32 @@
 # NEXUS CRM
 
-> Chat-to-Cart e-commerce platform designed for the Balkan market. Turns Instagram, WhatsApp, and Facebook DMs into trackable orders with AI-powered address extraction.
-
-Nexus CRM is built on a modern monolithic architecture using the VILT stack, emphasizing performance, real-time reactivity, and multi-tenant security.
+> Chat-to-cart commerce for shops in the Balkans. Messages from WhatsApp, Instagram, Messenger, Telegram and a website chat land in one inbox, become orders, and are tracked through stock, delivery and cash on delivery. Shops can also share hosted order forms.
 
 ## Documentation
 
-Comprehensive documentation for both Users and Developers can be found in the `docs` directory:
+- **[User guide](./docs/USER_GUIDE.md):** getting started, orders, the inbox, inventory.
+- **[Developer guide](./docs/DEVELOPER_GUIDE.md):** architecture, local setup, tenancy, channels (and how to add one), AI, checks, deployment.
+- **[Channel evaluation](./docs/CHANNEL_EVALUATION.md):** what email, SMS and Viber would take, with sources.
 
-- 📖 **[User Guide](./docs/USER_GUIDE.md)**: Details on getting started, managing orders, using the AI Inbox, and inventory management.
-- 💻 **[Developer Guide](./docs/DEVELOPER_GUIDE.md)**: Information on system architecture, local setup, multi-tenancy, AI extraction pipelines, and frontend reactivity.
-
----
-
-## Quick Start (Local Development)
+## Quick start (local development)
 
 ```bash
-# 1. Install dependencies
 composer install
 npm install
-
-# 2. Environment Configuration
 cp .env.example .env
 php artisan key:generate
-
-# 3. Database & Seeding (Includes roles & demo user)
-php artisan migrate --seed
+php artisan migrate --seed   # local database only
+composer dev                 # server, queue, logs and Vite together
 ```
 
-Start the development servers (requires 2 separate terminals):
+**Demo account (local only):** `admin@nexus.test` / `password`. It is refused on production, and the seeder does not run there.
+
+## Checks
+
 ```bash
-npx vite           # Terminal 1 - Frontend HMR & Tailwind Compilation
-php artisan serve  # Terminal 2 - Backend Server
+composer test               # PHP tests
+composer analyse            # Larastan
+vendor/bin/pint --test      # code style
+npm test                    # frontend tests
+npm run build               # production build
 ```
-
-**Demo Account:**
-- **Email:** `admin@nexus.test`
-- **Password:** `password`

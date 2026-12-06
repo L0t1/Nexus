@@ -1,63 +1,108 @@
-# Nexus CRM - User Guide
+# Nexus: user guide
 
-Welcome to the Nexus CRM User Guide. Nexus CRM is a Chat-to-Cart e-commerce platform designed to turn Instagram, WhatsApp, and Facebook DMs into trackable orders with AI-powered address extraction.
+Nexus turns customer chats into orders. Messages from WhatsApp, Instagram, Messenger, Telegram and your website chat arrive in one inbox; from there you create orders, track stock and deliveries, and collect cash on delivery.
 
-## Table of Contents
-1. [Getting Started & Roles](#getting-started--roles)
-2. [Subscription Tiers](#subscription-tiers)
-3. [Inbox & Chat Management](#inbox--chat-management)
-4. [Order Management Workflow](#order-management-workflow)
-5. [Inventory & Product Management](#inventory--product-management)
-6. [Analytics & Reporting](#analytics--reporting)
+1. [Roles](#roles)
+2. [Plans](#plans)
+3. [Connecting channels](#connecting-channels)
+4. [The inbox](#the-inbox)
+5. [AI](#ai)
+6. [Orders](#orders)
+7. [Stock](#stock)
+8. [Delivery and cash on delivery](#delivery-and-cash-on-delivery)
+9. [Order forms and the website chat](#order-forms-and-the-website-chat)
+10. [Analytics](#analytics)
+11. [Settings](#settings)
 
----
+## Roles
 
-## Getting Started & Roles
+- **Admin** (the shop owner): everything, including settings, channels, plans, the team and deleting records.
+- **Agent**: works the inbox, contacts and orders.
 
-Nexus CRM supports multiple roles within a Merchant account:
-- **Admin**: Full access. Can manage subscriptions, configure system settings, manage the full product catalog, and view analytics.
-- **Agent**: Operational access. Can handle customer conversations in the Inbox, draft orders, and update shipment statuses.
+## Plans
 
-### Onboarding
-When you first log in, you will be taken to your Dashboard. From there, you can navigate to Products to set up your inventory, or Inbox to start replying to customers.
+| | Starter | Pro | Ultimate |
+| --- | --- | --- | --- |
+| Orders per month | 100 | 2,000 | Unlimited |
+| Channels | 1 | 5 | Unlimited |
+| Team members (with you) | 1 | 5 | 20 |
+| AI credits per month | none | 1,000 | 5,000 |
 
-## Subscription Tiers
-Nexus CRM offers three subscription tiers. You can manage your tier in the `/subscription` page.
-- **Starter**: Perfect for new businesses. Includes up to 500 orders/month, 1 channel integration, and basic analytics.
-- **Pro**: For growing teams. Includes unlimited orders, all channel integrations, full product/stock management, and advanced analytics.
-- **Ultimate**: The complete package. Includes everything in Pro, plus our **AI Chat Extraction** (Zero-Touch extraction), priority Inbox sorting, and marketing broadcasts.
+- **Starter:** inbox, orders, contacts, products, returns, tags, reply templates, exports, order forms, website chat, basic analytics.
+- **Pro adds:** invoices, coupons, a team with an activity log, a storefront, Telegram, scheduled messages and follow-ups, AI order detection, AI reply drafts, WhatsApp catalog sync, couriers and delivery tracking, cash-on-delivery reconciliation, advanced analytics.
+- **Ultimate adds:** AI auto-reply, broadcasts, customer satisfaction surveys, a sales forecast, priority inbox and custom branding.
 
-## Inbox & Chat Management
-Your Inbox is where all customer conversations from Meta (Instagram, Facebook Messenger) and WhatsApp live.
-- **Real-Time Updates**: The Inbox updates automatically when new messages arrive.
-- **View Chat**: You can always view the full context of a conversation directly linked to any order.
-- **AI Extraction (Ultimate Tier)**: If you are on the Ultimate tier, our AI automatically reads incoming chat texts and extracts the customer's Name, Phone Number, City, Street Address, and desired Product. It pre-fills the "Smart Order" drawer for one-click order drafting.
+The Plan page shows your plan, usage and when it renews. Online payment is not available yet; contact us to change plans.
 
-## Order Management Workflow
-Nexus CRM is optimized for the Cash-on-Delivery (COD) model common in the Balkan market.
+Order and AI limits reset on the first day of each month in your shop's time zone.
 
-### Creating Orders
-1. **Manual Draft**: You can manually create an order from the Inbox or Orders page by selecting products and entering customer details.
-2. **Smart Draft (AI)**: Click on an AI-extracted suggestion in the chat to automatically create a draft order.
+## Connecting channels
 
-### Order Statuses
-Orders move through the following lifecycle:
-- **Draft**: Initial creation. Stock is not yet affected.
-- **Confirmed**: Order is ready to be processed.
-- **Dispatched**: Order has been given to the courier.
-- **Delivered**: Order reached the customer. **Stock is automatically decremented.**
-- **Returned / Cancelled**: Order failed or was returned. **Stock is incremented back** to your inventory.
+Open **Channels**:
 
-### Invoices
-You can easily generate, save, and print professional PDF invoices directly from the Order view to ensure a seamless post-order experience.
+- **WhatsApp, Instagram, Messenger:** sign in with Meta and pick the account. Nexus uses Meta's official APIs.
+- **Telegram:** create a bot with @BotFather and paste its token. The token stays on the server.
+- **Website chat:** copy the snippet onto your site and list the web addresses allowed to use it.
 
-## Inventory & Product Management
-Manage your catalog in the Products tab.
-- **Images**: Upload images for your products. Thumbnails will appear in the inventory list and order summaries.
-- **Stock Tracking**: Keep track of your available inventory. Stock levels are automatically managed as orders move to "Delivered" or "Returned".
+WhatsApp, Instagram and Messenger only accept normal replies within 24 hours of the customer's last message. The inbox shows when this window closes, and scheduled messages and follow-ups respect it.
 
-## Analytics & Reporting
-The Dashboard provides key insights into your business:
-- **Active Chats**: See how many conversations need attention.
-- **COD Revenue**: Calculate your pending and collected Cash-on-Delivery revenue.
-- **City Demographics**: Nexus standardizes city inputs via searchable dropdowns to ensure accurate geographical reporting and data integrity.
+## The inbox
+
+- Conversations update every few seconds. Filter by status (open, pending, closed), by **Mine** or **Unassigned**, and search by name or phone.
+- **Assign** a conversation to a team member, and set its status.
+- **Notes** are internal: your team sees them, the customer never does.
+- Type `/` for saved reply templates. Press Enter to send, Shift+Enter for a new line.
+- A failed message shows the reason and a **Retry** button.
+
+## AI
+
+AI uses credits from your plan, and Settings → AI shows what was used.
+
+- **Order detection (Pro and Ultimate):** Nexus reads incoming messages for the customer's name, phone, city, address and the product, and fills the order form for you to check.
+- **Reply drafts (Pro and Ultimate):** the ✨ button writes a reply into the box. Nothing is sent until you press Send, so you can edit it first.
+- **Auto-reply (Ultimate, off by default):** Nexus replies to customers by itself. Turn it on in Settings → AI.
+
+## Orders
+
+Orders come from the inbox, AI drafts, order forms, or **Orders → New**.
+
+| Status | What it means |
+| --- | --- |
+| Draft | Saved, not yet confirmed. Stock is untouched. |
+| Confirmed | Accepted. The items are **reserved** in stock. |
+| Dispatched | Handed to the courier. The reserved stock leaves the shelf. |
+| In transit / Out for delivery | Courier updates. |
+| Delivered | The customer has it. |
+| Cancelled | The reservation is released back to stock. |
+| Returned | The items go back into stock. |
+
+Each order keeps a history of every change and who made it. Order, invoice and return numbers use your shop's date. Invoices (Pro) print from the order page.
+
+## Stock
+
+- Each product, or each variant (size, colour), has its own stock.
+- **Available** = on hand minus reserved. Confirming an order fails if there isn't enough.
+- Every change is logged under the product's stock history, and you can restock or adjust by hand with a note.
+
+## Delivery and cash on delivery
+
+- Add your couriers (Pro) and assign them when dispatching.
+- When a delivered cash order is paid by the customer, the courier still owes you the money. **Cash on delivery** lists what each courier owes. Record a settlement when they pay you, and those orders are closed.
+
+## Order forms and the website chat
+
+- **Order forms** are public pages (`/f/your-form`) with the products you pick. Customers order without chatting; the order arrives as a draft or confirmed, as you choose.
+- The **website chat** puts a chat bubble on your site. Its conversations appear in the inbox like any other channel.
+
+## Analytics
+
+- Revenue and order counts include orders once they are confirmed, and leave out cancelled and returned ones.
+- Days and months follow your shop's time zone.
+- Return rate = returned ÷ (delivered + returned).
+- Advanced analytics (Pro) breaks orders down by channel, status and city.
+
+## Settings
+
+- **Shop:** name, contact details, currency and time zone. The interface is available in English and Albanian.
+- **Team (Pro):** invite agents and see what each did.
+- **AI:** turn order detection and auto-reply on or off, and see credit use.

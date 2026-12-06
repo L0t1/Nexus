@@ -1,75 +1,131 @@
-# Nexus CRM - Developer Documentation
+# Nexus: developer guide
 
-Nexus CRM is built on a modern monolithic architecture using the VILT stack, emphasizing performance, real-time reactivity, and multi-tenant security.
+Nexus is a single Laravel application with a Vue front end served through Inertia. Shops (merchants) sell through chat channels and order forms; the inbox, orders, stock, delivery and analytics all live in this one app.
 
-## Table of Contents
-1. [System Architecture](#system-architecture)
-2. [Local Development Setup](#local-development-setup)
-3. [Multi-Tenancy & Authorization](#multi-tenancy--authorization)
-4. [Intelligent Order & Inventory Management](#intelligent-order--inventory-management)
-5. [AI Extraction & Smart-Draft Engine](#ai-extraction--smart-draft-engine)
-6. [Frontend & Real-Time Reactivity](#frontend--real-time-reactivity)
-7. [Integrations & Webhooks](#integrations--webhooks)
+1. [Stack](#stack)
+2. [Local setup](#local-setup)
+3. [Checks to run before committing](#checks-to-run-before-committing)
+4. [Background processes](#background-processes)
+5. [Tenancy and roles](#tenancy-and-roles)
+6. [Plans](#plans)
+7. [Orders, stock and delivery](#orders-stock-and-delivery)
+8. [Messaging and channels](#messaging-and-channels)
+9. [Adding a channel](#adding-a-channel)
+10. [AI](#ai)
+11. [Analytics](#analytics)
+12. [Deployment](#deployment)
 
----
+## Stack
 
-## System Architecture
+- **Backend:** Laravel 13 on PHP 8.3+ (developed on 8.5), Spatie Permission for the `admin` and `agent` roles.
+- **Frontend:** Vue 3.5 with Inertia 3, Tailwind CSS 4, Vite 8. The Tailwind forms plugin is not loaded, so form controls need explicit classes (`input-premium`).
+- **Database:** PostgreSQL in production (Neon). SQLite for local development and the test suite. MySQL works through `docker-compose.yml`.
+- **Queue and scheduler:** the database queue driver by default.
 
-### Core Stack
-- **Backend**: Laravel 13, PHP 8.2
-- **Frontend**: Vue 3 (Composition API), Inertia.js, Tailwind CSS 4
-- **Database**: SQLite (Local Dev) / MySQL 8 (Production)
-- **Auth & Authorization**: Laravel Sanctum + Spatie Permissions (`admin` vs `agent` roles)
-
-## Local Development Setup
+## Local setup
 
 ```bash
-# 1. Install dependencies
 composer install
 npm install
-
-# 2. Environment Configuration
 cp .env.example .env
 php artisan key:generate
-
-# 3. Database & Seeding (Includes roles & demo user)
-php artisan migrate --seed
-
-# 4. Start Development Servers (Requires 2 separate terminals)
-npx vite           # Terminal 1 - Frontend HMR & Tailwind Compilation
-php artisan serve  # Terminal 2 - Backend Server
+php artisan migrate --seed   # local database only
+php artisan serve            # terminal 1
+npm run dev                  # terminal 2
+php artisan queue:work       # terminal 3: sends outbound messages
+php artisan schedule:work    # terminal 4: scheduled messages and follow-ups
 ```
 
-**Demo Account:**
-- **Email:** `admin@nexus.test`
-- **Password:** `password`
+`composer dev` starts the server, a queue listener, the log viewer and Vite together.
 
-## Multi-Tenancy & Authorization
-- **Tenant Context:** Users belong to a `Merchant`. Most records (Orders, Products, Contacts, Conversations) are scoped strictly to the `merchant_id`.
-- **Subscription Gates:** Feature access is controlled via `Merchant::hasFeature()`. Subscriptions strictly enforce tiers (Starter, Pro, Ultimate). Features are verified gracefully on backend controllers, and the frontend dynamically locks unavailable UI components, offering up-sells to `/subscription`.
-- **Roles**: Spatie Permissions are used to differentiate `admin` and `agent` capabilities.
+**Demo account (local only):** `admin@nexus.test` / `password`. The seeder refuses to run when `APP_ENV=production`, and sign-in and password reset refuse every `@nexus.test` account on production (`App\Support\DemoAccounts`), so these credentials never open a production account.
 
-## Intelligent Order & Inventory Management
-- **Lifecycle:** Orders transition through `draft` -> `confirmed` -> `dispatched` -> `delivered` / `returned` / `cancelled`.
-- **Dynamic Stock linking:** Orders are directly linked to the `Product` models.
-  - When an order transitions to **Delivered**, stock is automatically decremented.
-  - When an order transitions to **Returned** or **Cancelled**, stock is safely incremented back.
-- **Constraints:** Payment statuses strictly enforce `pending`, `collected`, `returned`, and `refunded` via database CHECK constraints (aligned with the Cash on Delivery model). 
-  - *Note*: Due to strict SQLite CHECK constraints on Enums (like `payment_status`), always use proper Laravel Migration conventions if modifying core enum columns, or recreate the tables entirely during local development (`migrate:fresh`).
-- **Invoices**: Professional print-ready CSS styling is implemented for dynamic PDF invoice generation.
+Never run `migrate:fresh`, `db:wipe` or the seeder against a shared or production database.
 
-## AI Extraction & Smart-Draft Engine
-- **GPT-4o-mini Integration:** The `AiExtractionService` securely processes incoming chat texts.
-- **Data Parsing:** It identifies Name, Phone Number, City, Street Address, and Product Intent using strict JSON output formatting.
-- **Zero-Touch Pipeline**: Auto-creates and tags draft orders with AI-generated metadata, providing a "View Chat" link for verifying data.
-- **Frontend Hydration:** Extracted data is injected into Inertia's payload, allowing the Vue frontend to auto-fill the "Smart Order" drawer seamlessly.
+## Checks to run before committing
 
-## Frontend & Real-Time Reactivity
-- **UI Components**: A centralized component library is used (e.g., `NexusButton`, `NexusInput`) for consistent, high-performance UI primitives with built-in error handling and state management.
-- **Inertia Polling:** The `Inbox` and `Sidebar` use lightweight Inertia partial reloads (`router.reload({ only: ['messages', 'orders', 'stats'] })`) to fetch live updates without refreshing the DOM.
-- **Dynamic Stats:** Red/yellow indicator badges (unread conversations, pending orders) in the navigation sidebar are purely driven by backend metrics shared globally via `HandleInertiaRequests`.
-- **Landing Page**: Implemented as a high-performance Inertia/Vue component (`Welcome.vue`) unifying the tech stack and providing a polished UI.
+| Check | Command |
+| --- | --- |
+| PHP tests (SQLite in memory) | `composer test` |
+| Static analysis (Larastan level 5, no baseline) | `composer analyse` |
+| Code style | `vendor/bin/pint --test` |
+| Frontend tests (Vitest) | `npm test` |
+| Production build | `npm run build` |
 
-## Integrations & Webhooks
-- **Meta Integrations:** The platform ingests incoming requests from Meta (Instagram & Facebook Messenger) via `WebhookController`. Verify tokens are validated via standard SHA256 HMAC signatures.
-- **WhatsApp Cloud API:** Standardized connection for DMs and outbound templated notifications.
+The frontend tests check that every translation key used in the interface exists in English, that Albanian has every English key with the same `{placeholders}`, and that every page and component compiles.
+
+## Background processes
+
+Three processes run in production (see `docker/supervisord.conf`):
+
+- the web server;
+- `php artisan queue:work`, which sends outbound messages (`App\Jobs\SendOutboundMessage`) with retries and backoff;
+- `php artisan schedule:work`, which runs:
+  - `messages:send-scheduled` every minute: sends due scheduled messages once (row lock), or marks them failed with the reason, such as a closed 24-hour reply window;
+  - `followups:run` every five minutes: sends follow-up sequences once per conversation and records conversions when an order follows.
+
+Without the worker and the scheduler, replies stay "queued" and nothing scheduled is sent.
+
+## Tenancy and roles
+
+- Records belong to a merchant through `merchant_id` and the `BelongsToMerchant` trait. Its global scope applies **only when a user is signed in**. Public routes (order forms, the chat widget, webhooks), jobs and console commands must use `withoutGlobalScopes()` and filter by `merchant_id` themselves.
+- A user's shop is `$user->merchant`: the shop they own, or the one that employs them (`merchant_id`). `Merchant::team()` is the owner plus their agents.
+- `admin` manages settings, channels, order forms and deletions; `agent` works the inbox and orders.
+- `tests/Feature/CrossTenantRoutesTest.php` sends every signed-in route that takes a record at another shop's record and expects 403 or 404 with nothing changed. A new route with a record parameter must be added to its `PARAMS` list.
+
+## Plans
+
+- Tiers, features and limits live in `config/plans.php`; `App\Support\Entitlements` answers "may this shop do X now" (an expired plan falls back to the default tier).
+- Routes are gated with the `feature:<name>` middleware; pages lock what the plan does not include.
+- There is no payment provider yet. Apply a sale with `php artisan nexus:plan <merchant id or slug> <starter|pro|ultimate> --months=1` (or `--until=YYYY-MM-DD`). Run it without a tier to see the current plan.
+
+## Orders, stock and delivery
+
+- `App\Enums\OrderStatus` is the state machine: `draft → confirmed → dispatched → in_transit → out_for_delivery → delivered`, with `cancelled` and `returned`. Only `OrderService` changes status (`create`, `transition`, `dispatch`), and every change writes an `OrderEvent`.
+- Stock: confirming **reserves**, dispatching **consumes** the reservation, cancelling **releases** it, and a return **restocks** (`InventoryService`, with a `StockMovement` for every change). Variants hold their own stock.
+- Orders come from the inbox, the AI draft, manual entry and hosted order forms (`/f/{slug}`). Order forms are public; they validate products against the form, use a per-page-view idempotency token, and send the customer to a signed thank-you URL.
+- Order, invoice and return numbers carry the shop's local date.
+- Cash on delivery: `Order::codPending()` lists delivered orders whose cash the courier collected but has not yet paid to the shop; a courier settlement closes them.
+
+## Messaging and channels
+
+- **Inbound:** `routes/api.php` webhooks → a processor per provider (`MetaWebhookProcessor`, `TelegramWebhookProcessor`) verifies the signature or secret, normalises the payload to `InboundMessage`, and hands it to `ConversationService`, which de-duplicates by provider message id, finds or creates the contact and conversation, and triggers AI extraction and auto-reply when the plan allows.
+- **Outbound:** `OutboundMessageService::send()` stores the message and queues `SendOutboundMessage`, which calls the channel's adapter. Statuses: `queued`, `sent`, `delivered`, `read`, `failed` (with the provider's error, and a retry button), `logged` (manual conversations with no channel), `received` (inbound).
+- **Reply windows:** WhatsApp, Messenger and Instagram accept normal replies only within 24 hours of the customer's last message (`Conversation::replyWindow()`). The inbox, scheduled messages and follow-ups all respect it.
+- **Website chat:** `public/widget` is a script that calls `/api/widget/{key}/…` (CORS limited to the shop's allowed origins). Replies are stored and fetched by the widget, so they are marked sent directly.
+- **Inbox teamwork:** conversations can be assigned to a team member (`PATCH /inbox/{id}/assign`) and carry internal notes (`conversation_notes`) that are never sent. The list filters by Mine and Unassigned.
+- **Search:** use `App\Support\Search::apply($query, $columns, $term)`. It is case-insensitive on PostgreSQL (where `LIKE` is case-sensitive) and treats `%` and `_` literally.
+
+## Adding a channel
+
+1. Add the platform to `App\Enums\Platform` (label and reply window).
+2. Implement `App\Channels\Contracts\ChannelAdapter` (`canSend`, `send`, `media`, `disconnect`). Adapters only translate between Nexus and the provider. Throw `ChannelApiException` with a message a shop owner can act on.
+3. Register it in `App\Channels\ChannelRegistry`.
+4. Add a webhook route in `routes/api.php` and a processor that verifies the provider's signature or secret before anything else, then builds `InboundMessage`s for `ConversationService`.
+5. Add the connect flow to `ChannelController` and `Pages/Channels/Index.vue`. Store credentials in the channel's encrypted `credentials` column; they must never be sent to the browser (`Channel::toPublicArray()`).
+6. Gate it with a plan feature if it is not in every tier.
+7. Tests: signature rejection, inbound de-duplication, outbound success and provider errors (fake the HTTP client), and the cross-tenant route list.
+8. Only build against a provider's documented public API. `docs/CHANNEL_EVALUATION.md` has the findings for email, SMS and Viber.
+
+## AI
+
+- `App\Ai\OpenAiClient` makes every model call and records it in `ai_runs`: purpose (`extraction`, `reply`, `suggestion`), model, prompt version, tokens, estimated cost (prices in `config/ai.php`), latency, and status (`succeeded`, `failed`, `invalid`).
+- Extraction uses a strict JSON schema and then validates the answer again on the server; an unusable answer is marked `invalid`, costs no credit, and falls back to pattern matching.
+- Draft-and-confirm: the inbox's "Draft a reply with AI" fills the reply box. Nothing is sent until the agent presses Send. Auto-reply (Ultimate, switched on per shop) sends replies itself and refuses cut-off or overlong answers.
+- Change a prompt → bump its `PROMPT_VERSION` so runs can be compared.
+- `php artisan ai:test` checks the configured key (it prints only the key's last four characters).
+
+## Analytics
+
+`App\Services\SalesMetrics` defines the numbers:
+
+- revenue and order counts come from orders that reached `confirmed` and were not cancelled or returned, dated by `confirmed_at`;
+- days and months follow the shop's time zone (Settings → time zone);
+- return rate = returned ÷ (delivered + returned) for orders that finished in the period.
+
+## Deployment
+
+- `Dockerfile` builds one image. `docker/start.sh` caches config, routes and views, runs `php artisan migrate --force` (additive migrations only; never `migrate:fresh`), then starts Apache, the queue worker and the scheduler under supervisord. Set `PROCESS_ROLE=web` to run only Apache when the worker and scheduler run elsewhere.
+- `render.yaml` describes the Render service: `APP_ENV=production`, `APP_DEBUG=false`, a generated `APP_KEY`, and `DB_URL` for the Neon PostgreSQL database. A free Render instance sleeps when idle, and so do its queue worker and scheduler.
+- Set these secrets in the host's dashboard, never in the repository: `APP_KEY`, `DB_URL`, `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_WHATSAPP_CONFIG_ID`, `OPENAI_API_KEY`, and the mail settings.
+- Every response carries hardening headers (`App\Http\Middleware\SecurityHeaders`); session cookies are `secure` unless `SESSION_SECURE_COOKIE=false`.
