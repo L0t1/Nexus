@@ -52,16 +52,19 @@ class Product extends Model
         return max(0, (int) $this->stock - (int) $this->reserved);
     }
 
+    /** @return HasMany<ProductVariant, $this> */
     public function variants(): HasMany
     {
         return $this->hasMany(ProductVariant::class)->orderBy('position')->orderBy('id');
     }
 
+    /** @return HasMany<ProductVariant, $this> */
     public function activeVariants(): HasMany
     {
         return $this->variants()->where('is_active', true);
     }
 
+    /** @return HasMany<StockMovement, $this> */
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class)->latest('id');

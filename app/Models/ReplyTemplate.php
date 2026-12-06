@@ -23,6 +23,7 @@ class ReplyTemplate extends Model
         'usage_count' => 'integer',
     ];
 
+    /** @return BelongsTo<Merchant, $this> */
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);

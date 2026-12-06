@@ -47,7 +47,7 @@ class AnalyticsController extends Controller
                 ->groupBy('source')->pluck('count', 'source')->map(fn ($v) => (int) $v),
             'topCities' => $metrics->sales($from)->whereNotNull('shipping_city')
                 ->selectRaw('shipping_city, COUNT(*) as orders, SUM(total) as revenue')
-                ->groupBy('shipping_city')->orderByDesc('orders')->limit(10)->get()
+                ->groupBy('shipping_city')->orderByDesc('orders')->limit(10)->toBase()->get()
                 ->map(fn ($r) => ['city' => $r->shipping_city, 'orders' => (int) $r->orders, 'revenue' => round((float) $r->revenue, 2)]),
             'channelBreakdown' => $merchant->conversations()->where('created_at', '>=', $from->utc())
                 ->selectRaw('platform, COUNT(*) as count')->groupBy('platform')->pluck('count', 'platform')->map(fn ($v) => (int) $v),

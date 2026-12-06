@@ -29,11 +29,13 @@ class FollowUpSequence extends Model
         'converted_count' => 'integer',
     ];
 
+    /** @return BelongsTo<Merchant, $this> */
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);
     }
 
+    /** @return HasMany<FollowUpLog, $this> */
     public function logs(): HasMany
     {
         return $this->hasMany(FollowUpLog::class, 'sequence_id');

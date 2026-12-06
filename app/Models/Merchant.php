@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @property string $subscription_tier a key of config('plans.tiers'); unknown values fall back to the default plan
+ */
 class Merchant extends Model
 {
     use HasFactory, SoftDeletes;
@@ -67,6 +70,7 @@ class Merchant extends Model
 
     // ─── Relationships ────────────────────────────
 
+    /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -78,111 +82,133 @@ class Merchant extends Model
         return User::query()->where(fn ($q) => $q->where('merchant_id', $this->id)->orWhere('id', $this->user_id));
     }
 
+    /** @return HasMany<User, $this> */
     public function staff(): HasMany
     {
         return $this->hasMany(User::class, 'merchant_id');
     }
 
+    /** @return HasMany<Contact, $this> */
     public function contacts(): HasMany
     {
         return $this->hasMany(Contact::class);
     }
 
+    /** @return HasMany<Conversation, $this> */
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class);
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
     }
 
+    /** @return HasMany<Product, $this> */
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
     }
 
+    /** @return HasMany<ProductVariant, $this> */
     public function productVariants(): HasMany
     {
         return $this->hasMany(ProductVariant::class);
     }
 
+    /** @return HasMany<StockMovement, $this> */
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
     }
 
+    /** @return HasMany<Courier, $this> */
     public function couriers(): HasMany
     {
         return $this->hasMany(Courier::class);
     }
 
+    /** @return HasMany<CourierSettlement, $this> */
     public function settlements(): HasMany
     {
         return $this->hasMany(CourierSettlement::class);
     }
 
+    /** @return HasMany<OrderForm, $this> */
     public function orderForms(): HasMany
     {
         return $this->hasMany(OrderForm::class);
     }
 
+    /** @return HasMany<Tag, $this> */
     public function tags(): HasMany
     {
         return $this->hasMany(Tag::class);
     }
 
+    /** @return HasMany<ReplyTemplate, $this> */
     public function replyTemplates(): HasMany
     {
         return $this->hasMany(ReplyTemplate::class);
     }
 
+    /** @return HasMany<ScheduledMessage, $this> */
     public function scheduledMessages(): HasMany
     {
         return $this->hasMany(ScheduledMessage::class);
     }
 
+    /** @return HasMany<FollowUpSequence, $this> */
     public function followUpSequences(): HasMany
     {
         return $this->hasMany(FollowUpSequence::class);
     }
 
+    /** @return HasMany<Coupon, $this> */
     public function coupons(): HasMany
     {
         return $this->hasMany(Coupon::class);
     }
 
+    /** @return HasMany<Invoice, $this> */
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
     }
 
+    /** @return HasMany<OrderReturn, $this> */
     public function returns(): HasMany
     {
         return $this->hasMany(OrderReturn::class);
     }
 
+    /** @return HasMany<CsatSurvey, $this> */
     public function csatSurveys(): HasMany
     {
         return $this->hasMany(CsatSurvey::class);
     }
 
+    /** @return HasMany<ActivityLog, $this> */
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
     }
 
+    /** @return HasMany<DemandForecast, $this> */
     public function forecasts(): HasMany
     {
         return $this->hasMany(DemandForecast::class);
     }
 
+    /** @return HasMany<Channel, $this> */
     public function channels(): HasMany
     {
         return $this->hasMany(Channel::class);
     }
 
+    /** @return HasMany<AiRun, $this> */
     public function aiRuns(): HasMany
     {
         return $this->hasMany(AiRun::class);

@@ -1,0 +1,12 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+        - routes
+        - database/migrations
+    # Level 5: type checks on arguments, return types, unknown methods and
+    # properties. Raise it as the codebase is tightened.
+    level: 5
+    tmpDir: storage/framework/cache/phpstan

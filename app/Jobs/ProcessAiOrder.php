@@ -68,8 +68,8 @@ class ProcessAiOrder implements ShouldQueue
 
         try {
             $orders->create($merchant, [
-                'customer_name' => $extraction['customer_name'] ?? $this->conversation->contact?->name ?? 'Customer',
-                'customer_phone' => $extraction['phone_number'] ?? $this->conversation->contact?->phone ?? '',
+                'customer_name' => $extraction['customer_name'] ?? $this->conversation->contact->name ?? 'Customer',
+                'customer_phone' => $extraction['phone_number'] ?? $this->conversation->contact->phone ?? '',
                 'shipping_city' => $extraction['city'] ?? null,
                 'shipping_neighborhood' => $extraction['neighborhood'] ?? null,
                 'shipping_street' => $extraction['street_address'] ?? null,

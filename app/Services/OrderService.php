@@ -43,7 +43,7 @@ class OrderService
      * @param  array{
      *     customer_name: string, customer_phone?: ?string, shipping_city?: ?string,
      *     shipping_neighborhood?: ?string, shipping_street?: ?string, shipping_notes?: ?string,
-     *     items: list<array{product_id?: ?int, variant_id?: ?int, name?: ?string, qty: int, price?: numeric|null}>,
+     *     items?: list<array{product_id?: ?int, variant_id?: ?int, name?: ?string, qty: int, price?: numeric|null}>,
      *     shipping_cost?: numeric|null, payment_method?: ?string, contact_id?: ?int,
      *     conversation_id?: ?int, internal_notes?: ?string, coupon_code?: ?string,
      *     idempotency_key?: ?string, ai_confidence?: ?array, order_form_id?: ?int, free_shipping_over?: numeric|null
@@ -102,7 +102,7 @@ class OrderService
                 OrderEvent::log($order, 'created', match ($source) {
                     OrderSource::Ai => 'Draft order suggested by AI from the conversation.',
                     OrderSource::Form => 'Order submitted by the customer on an order form.',
-                    default => 'Order created by '.($user?->name ?? 'the system').'.',
+                    default => 'Order created by '.($user->name ?? 'the system').'.',
                 }, ['source' => $source->value], $user?->id, $user === null);
 
                 if ($confirm) {
@@ -169,7 +169,7 @@ class OrderService
             $this->recalculate($order, $merchant);
             $order->save();
 
-            OrderEvent::log($order, 'edited', 'Draft order edited by '.($user?->name ?? 'the system').'.', [], $user?->id, $user === null);
+            OrderEvent::log($order, 'edited', 'Draft order edited by '.($user->name ?? 'the system').'.', [], $user?->id, $user === null);
         });
 
         return $order->fresh(['orderItems']);
@@ -200,6 +200,7 @@ class OrderService
                 $to === OrderStatus::Cancelled => $this->doCancel($order, $user, $options['reason'] ?? null),
                 $to === OrderStatus::Returned => $this->doReturn($order, $user, $options['restock'] ?? true, $options['reason'] ?? null),
                 $to->isShipped() => $this->doShip($order, $to, $user),
+                default => throw new \LogicException("No handler for moving an order to {$to->value}."),
             };
 
             OrderEvent::log($order, 'status_change', "Status changed from {$this->label($from)} to {$this->label($to)}.", [
@@ -383,7 +384,7 @@ class OrderService
                     }
                 }
 
-                $catalogPrice = (float) ($variant?->price ?? $product->price);
+                $catalogPrice = (float) ($variant->price ?? $product->price);
                 $price = $trustPrices && isset($item['price']) && $item['price'] !== '' ? (float) $item['price'] : $catalogPrice;
 
                 $lines[] = [

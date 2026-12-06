@@ -18,6 +18,10 @@ use Illuminate\Support\Str;
  * App\Services\OrderService, which keeps stock, totals and the audit trail
  * consistent. `items` is a JSON snapshot of the order_items rows, kept for
  * exports, invoices and older screens.
+ *
+ * @property string $payment_method cod, bank_transfer, online
+ * @property string $payment_status see App\Enums\PaymentStatus
+ * @property string $fulfillment_status see App\Enums\OrderStatus
  */
 class Order extends Model
 {
@@ -100,61 +104,73 @@ class Order extends Model
 
     // ─── Relationships ────────────────────────────
 
+    /** @return BelongsTo<Contact, $this> */
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
     }
 
+    /** @return BelongsTo<Conversation, $this> */
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return HasMany<OrderEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(OrderEvent::class)->latest();
     }
 
+    /** @return HasMany<OrderItem, $this> */
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class)->orderBy('id');
     }
 
+    /** @return BelongsTo<Courier, $this> */
     public function courier(): BelongsTo
     {
         return $this->belongsTo(Courier::class)->withTrashed();
     }
 
+    /** @return BelongsTo<CourierSettlement, $this> */
     public function settlement(): BelongsTo
     {
         return $this->belongsTo(CourierSettlement::class, 'courier_settlement_id');
     }
 
+    /** @return BelongsTo<OrderForm, $this> */
     public function orderForm(): BelongsTo
     {
         return $this->belongsTo(OrderForm::class)->withTrashed();
     }
 
+    /** @return BelongsTo<Coupon, $this> */
     public function coupon(): BelongsTo
     {
         return $this->belongsTo(Coupon::class);
     }
 
+    /** @return HasOne<Invoice, $this> */
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);
     }
 
+    /** @return HasMany<OrderReturn, $this> */
     public function returns(): HasMany
     {
         return $this->hasMany(OrderReturn::class);
     }
 
+    /** @return HasOne<CsatSurvey, $this> */
     public function csatSurvey(): HasOne
     {
         return $this->hasOne(CsatSurvey::class);

@@ -138,7 +138,7 @@ class RunFollowUps extends Command
             ->each(function (FollowUpLog $log) {
                 $order = Order::withoutGlobalScopes()->where('conversation_id', $log->conversation_id)
                     ->where('created_at', '>=', $log->sent_at)->oldest()->first();
-                $log->forceFill(['status' => 'converted', 'converted_at' => $order?->created_at ?? Carbon::now()])->save();
+                $log->forceFill(['status' => 'converted', 'converted_at' => $order->created_at ?? Carbon::now()])->save();
                 FollowUpSequence::withoutGlobalScopes()->whereKey($log->sequence_id)->increment('converted_count');
             });
     }

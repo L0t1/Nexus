@@ -19,11 +19,13 @@ class Tag extends Model
 
     // ─── Relationships ────────────────────────────
 
+    /** @return BelongsTo<Merchant, $this> */
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);
     }
 
+    /** @return BelongsToMany<Contact, $this> */
     public function contacts(): BelongsToMany
     {
         return $this->belongsToMany(Contact::class)->withTimestamps();

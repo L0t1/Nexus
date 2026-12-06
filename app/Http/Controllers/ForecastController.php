@@ -66,7 +66,7 @@ class ForecastController extends Controller
                     'current_stock' => $currentStock,
                     'predicted_7d' => $totalDemand,
                     'shortfall' => $totalDemand - $currentStock,
-                    'trend' => $next7Days->first()?->trend ?? 'stable',
+                    'trend' => $next7Days->first()->trend ?? 'stable',
                 ];
             }
         }

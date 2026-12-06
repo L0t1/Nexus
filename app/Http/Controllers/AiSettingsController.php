@@ -97,7 +97,7 @@ class AiSettingsController extends Controller
 
         return [
             'by_purpose' => (clone $runs)->selectRaw('purpose, count(*) as total, sum(case when status = ? then 1 else 0 end) as succeeded', ['succeeded'])
-                ->groupBy('purpose')->get()->mapWithKeys(fn ($r) => [$r->purpose => ['total' => (int) $r->total, 'succeeded' => (int) $r->succeeded]]),
+                ->groupBy('purpose')->toBase()->get()->mapWithKeys(fn ($r) => [$r->purpose => ['total' => (int) $r->total, 'succeeded' => (int) $r->succeeded]]),
             'failed' => (clone $runs)->where('status', '!=', 'succeeded')->count(),
             'tokens' => (int) (clone $runs)->sum(DB::raw('input_tokens + output_tokens')),
             'cost_usd' => round((float) (clone $runs)->sum('cost_usd'), 4),

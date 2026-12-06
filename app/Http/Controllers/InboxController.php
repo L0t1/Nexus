@@ -240,7 +240,7 @@ class InboxController extends Controller
             abort(502, 'The provider did not return this file. It may have expired.');
         }
 
-        abort_unless($response, 404);
+        abort_if($response === null, 404);
 
         return $response;
     }

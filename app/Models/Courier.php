@@ -23,11 +23,13 @@ class Courier extends Model
         'is_active' => 'boolean',
     ];
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
     }
 
+    /** @return HasMany<CourierSettlement, $this> */
     public function settlements(): HasMany
     {
         return $this->hasMany(CourierSettlement::class);

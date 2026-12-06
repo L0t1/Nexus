@@ -21,7 +21,7 @@ class ProductService
     /**
      * @param  array{name: string, sku?: ?string, description?: ?string, image_path?: string, price: numeric,
      *     stock?: ?int, track_stock?: bool, is_active?: bool,
-     *     variants?: list<array{id?: ?int, name: string, sku?: ?string, price?: numeric|null, stock?: ?int, is_active?: bool}>}  $data
+     *     variants?: array<int, array{id?: ?int, name: string, sku?: ?string, price?: numeric|string|null, stock?: ?int, is_active?: bool}>}  $data
      */
     public function save(Merchant $merchant, ?Product $product, array $data, ?User $user): Product
     {
@@ -83,7 +83,7 @@ class ProductService
                 }
                 $keep[] = $variant->id;
 
-                if (isset($row['stock']) && $row['stock'] !== null) {
+                if (isset($row['stock'])) {
                     $this->inventory->setStock($product->fresh(), $variant->fresh(), (int) $row['stock'], $user,
                         $created ? 'Opening stock' : 'Stock count on the product form',
                         $created ? StockMovementType::Restock : StockMovementType::Adjustment);

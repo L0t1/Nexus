@@ -66,7 +66,7 @@ class WhatsAppCloudAdapter implements ChannelAdapter
         $file = $this->graph->download($info['url'], $token);
 
         return response($file->body(), 200, [
-            'Content-Type' => $info['mime_type'] ?? $file->header('Content-Type') ?? 'application/octet-stream',
+            'Content-Type' => $info['mime_type'] ?? ($file->header('Content-Type') ?: 'application/octet-stream'),
             'Cache-Control' => 'private, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
         ]);

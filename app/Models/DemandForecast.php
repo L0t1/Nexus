@@ -21,6 +21,7 @@ class DemandForecast extends Model
         'confidence' => 'decimal:2',
     ];
 
+    /** @return BelongsTo<Merchant, $this> */
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class);

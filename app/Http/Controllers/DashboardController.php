@@ -35,14 +35,14 @@ class DashboardController extends Controller
                     SUM(CASE WHEN fulfillment_status IN ('dispatched','in_transit','out_for_delivery') THEN 1 ELSE 0 END) as in_transit,
                     SUM(CASE WHEN fulfillment_status = 'delivered' THEN 1 ELSE 0 END) as delivered
                 ")
-                ->first();
+                ->toBase()->first();
 
             $convStats = $merchant->conversations()
                 ->selectRaw("
                     SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_conversations,
                     SUM(CASE WHEN is_unread = true THEN 1 ELSE 0 END) as unread_conversations
                 ")
-                ->first();
+                ->toBase()->first();
 
             return [
                 'total_orders' => (int) $orderStats->total_orders,

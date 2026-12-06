@@ -26,16 +26,19 @@ class CourierSettlement extends Model
         'difference' => 'decimal:2',
     ];
 
+    /** @return BelongsTo<Courier, $this> */
     public function courier(): BelongsTo
     {
         return $this->belongsTo(Courier::class)->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

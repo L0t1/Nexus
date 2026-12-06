@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property string $platform see App\Enums\Platform
+ * @property string $status active, pending, resolved, archived
+ */
 class Conversation extends Model
 {
     use BelongsToMerchant, HasFactory, SoftDeletes;
@@ -40,36 +44,43 @@ class Conversation extends Model
 
     // ─── Relationships ────────────────────────────
 
+    /** @return BelongsTo<Contact, $this> */
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    /** @return BelongsTo<Channel, $this> */
     public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
     }
 
+    /** @return HasMany<Message, $this> */
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
     }
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
     }
 
+    /** @return HasMany<FollowUpLog, $this> */
     public function followUpLogs(): HasMany
     {
         return $this->hasMany(FollowUpLog::class);
     }
 
+    /** @return HasMany<ConversationNote, $this> */
     public function notes(): HasMany
     {
         return $this->hasMany(ConversationNote::class);

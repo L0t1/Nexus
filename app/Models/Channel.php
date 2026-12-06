@@ -45,6 +45,7 @@ class Channel extends Model
         'connected_at' => 'datetime',
     ];
 
+    /** @return HasMany<Conversation, $this> */
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class);

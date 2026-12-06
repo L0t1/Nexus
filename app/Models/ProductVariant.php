@@ -23,6 +23,7 @@ class ProductVariant extends Model
 
     protected $appends = ['available'];
 
+    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class)->withTrashed();

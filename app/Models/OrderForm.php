@@ -32,6 +32,7 @@ class OrderForm extends Model
         'submissions_count' => 'integer',
     ];
 
+    /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
@@ -50,7 +51,11 @@ class OrderForm extends Model
         return $methods ?: ['cod'];
     }
 
-    /** Products a customer may order on this form. */
+    /**
+     * Products a customer may order on this form.
+     *
+     * @return Builder<Product>
+     */
     public function productsQuery(): Builder
     {
         return Product::withoutGlobalScopes()

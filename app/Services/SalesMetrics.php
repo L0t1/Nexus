@@ -37,7 +37,11 @@ class SalesMetrics
         return $this->now()->startOfDay()->subDays(max(1, $days) - 1);
     }
 
-    /** Countable orders confirmed in [from, to). */
+    /**
+     * Countable orders confirmed in [from, to).
+     *
+     * @return Builder<Order>
+     */
     public function sales(CarbonImmutable $from, ?CarbonImmutable $to = null): Builder
     {
         return Order::withoutGlobalScopes()
@@ -50,7 +54,7 @@ class SalesMetrics
     /** @return array{orders: int, revenue: float} */
     public function totals(CarbonImmutable $from, ?CarbonImmutable $to = null): array
     {
-        $row = $this->sales($from, $to)->selectRaw('COUNT(*) as orders, COALESCE(SUM(total), 0) as revenue')->first();
+        $row = $this->sales($from, $to)->selectRaw('COUNT(*) as orders, COALESCE(SUM(total), 0) as revenue')->toBase()->first();
 
         return ['orders' => (int) $row->orders, 'revenue' => round((float) $row->revenue, 2)];
     }

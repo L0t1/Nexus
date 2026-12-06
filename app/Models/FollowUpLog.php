@@ -21,16 +21,19 @@ class FollowUpLog extends Model
         'converted_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<FollowUpSequence, $this> */
     public function sequence(): BelongsTo
     {
         return $this->belongsTo(FollowUpSequence::class, 'sequence_id');
     }
 
+    /** @return BelongsTo<Conversation, $this> */
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);
     }
 
+    /** @return BelongsTo<Contact, $this> */
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);

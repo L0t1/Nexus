@@ -43,6 +43,7 @@ class TeamActivityController extends Controller
                 ->selectRaw("user_id, COUNT(*) as actions, {$activeDaysExpr} as active_days")
                 ->groupBy('user_id')
                 ->orderByDesc('actions')
+                ->toBase()
                 ->get();
 
             // Eager-load user names separately to avoid issues with selectRaw + with()
@@ -61,6 +62,7 @@ class TeamActivityController extends Controller
                 ->where('created_at', '>=', now()->subDays($days))
                 ->selectRaw('action, COUNT(*) as count')
                 ->groupBy('action')
+                ->toBase()
                 ->get();
 
             $actionTypes = [];
@@ -69,7 +71,7 @@ class TeamActivityController extends Controller
                     ? explode('.', $row->action)[0]
                     : $row->action;
 
-                $actionTypes[$category] = ($actionTypes[$category] ?? 0) + $row->count;
+                $actionTypes[$category] = ($actionTypes[$category] ?? 0) + (int) $row->count;
             }
 
             return Inertia::render('TeamActivity/Index', [
