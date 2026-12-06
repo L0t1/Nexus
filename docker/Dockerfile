@@ -38,6 +38,12 @@ RUN npm run build
 # Set permissions
 RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
 
+# PHP settings (upload size, opcache)
+COPY docker/php/php.ini /usr/local/etc/php/conf.d/custom.ini
+
+# Web server, queue worker and scheduler in one container
+COPY docker/supervisord.conf /etc/supervisor/conf.d/nexus.conf
+
 # Start script
 COPY docker/start.sh /usr/local/bin/start
 RUN chmod +x /usr/local/bin/start

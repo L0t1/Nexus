@@ -18,5 +18,9 @@ services:
         sync: false # Paste your Neon PostgreSQL connection string here in the Render Dashboard
       - key: DATABASE_URL
         sync: false # Same as above, some parts of Laravel check DATABASE_URL first
-      - key: FORCE_SEED
-        value: "false" # Set to "true" and redeploy if you need to re-populate demo data
+      # The container runs the queue worker and scheduler next to the web
+      # server (docker/supervisord.conf). On the free plan the service sleeps
+      # when idle, and scheduled messages wait until it wakes: use a paid
+      # plan for production.
+      - key: QUEUE_CONNECTION
+        value: database

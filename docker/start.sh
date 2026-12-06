@@ -19,5 +19,10 @@ php artisan migrate --force
 # Fix permissions for the web server after artisan commands ran as root
 chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
 
-# Start Apache in foreground
-apache2-foreground
+# PROCESS_ROLE=web runs only Apache (when the worker and scheduler run
+# elsewhere). The default runs Apache, the queue worker and the scheduler
+# together under supervisord.
+if [ "${PROCESS_ROLE:-all}" = "web" ]; then
+    exec apache2-foreground
+fi
+exec /usr/bin/supervisord -c /etc/supervisor/conf.d/nexus.conf
