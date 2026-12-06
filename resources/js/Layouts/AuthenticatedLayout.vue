@@ -48,7 +48,7 @@
     </aside>
 
     <!-- Main -->
-    <div :class="['flex-1 flex flex-col min-h-screen transition-all duration-300', collapsed ? 'lg:ml-[72px]' : 'lg:ml-[240px]']">
+    <div :class="['flex-1 min-w-0 flex flex-col min-h-screen transition-all duration-300', collapsed ? 'lg:ml-[72px]' : 'lg:ml-[240px]']">
       <!-- Top bar -->
       <header class="h-16 px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30" :style="{ background: 'var(--nx-bg-header)', backdropFilter: 'blur(16px)', borderBottom: '1px solid var(--nx-border-subtle)' }">
         <div class="flex items-center gap-3">

@@ -21,7 +21,7 @@
         <h3 class="text-sm font-semibold text-nexus-200 mb-5">{{ $t('analytics.revenueOverTime') }}</h3>
         <div class="h-56 flex items-end gap-[2px]">
           <div v-for="(pt, i) in chartData" :key="i" class="flex-1 h-full flex flex-col justify-end items-center group relative">
-            <div class="absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1.5 rounded-lg bg-nexus-800 border border-white/[0.06] text-[10px] text-nexus-200 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 shadow-xl">{{ money(pt.revenue) }} · {{ pt.orders }} {{ $t('analytics.ordersText') }}</div>
+            <div class="absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1.5 rounded-lg bg-nexus-800 border border-white/[0.06] text-[10px] text-nexus-200 hidden group-hover:block pointer-events-none whitespace-nowrap z-10 shadow-xl">{{ money(pt.revenue) }} · {{ pt.orders }} {{ $t('analytics.ordersText') }}</div>
             <div class="w-full rounded-t transition-all duration-200 group-hover:opacity-100" :class="pt.revenue > 0 ? 'bg-gradient-to-t from-nexus-600/40 to-nexus-400/60 opacity-70' : 'bg-white/[0.02] opacity-30'" :style="{ height: barH(pt.revenue) + '%', minHeight: pt.revenue > 0 ? '3px' : '1px' }"></div>
           </div>
         </div>

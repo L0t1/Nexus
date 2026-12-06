@@ -134,20 +134,20 @@
             </div>
             <span class="text-xs text-nexus-500">{{ replyImage.name }}</span>
           </div>
-          <form @submit.prevent="sendReply" class="flex gap-2 items-center">
-            <label class="p-2.5 rounded-xl text-nexus-500 hover:text-nexus-300 hover:bg-white/[0.04] cursor-pointer transition-colors shrink-0">
+          <form @submit.prevent="sendReply" class="flex gap-1 sm:gap-2 items-center">
+            <label class="p-1.5 sm:p-2.5 rounded-xl text-nexus-500 hover:text-nexus-300 hover:bg-white/[0.04] cursor-pointer transition-colors shrink-0">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v13.5A1.5 1.5 0 003.75 21z" /></svg>
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" @change="onReplyImageSelect" class="hidden" />
             </label>
-            <textarea ref="replyBox" v-model="replyText" @input="onReplyInput(); growReply()" @keydown.tab.prevent="selectTemplate" @keydown.enter.exact.prevent="sendReply" rows="1" :placeholder="$t('chat.typePlaceholder')" class="input-premium flex-1 resize-none leading-snug" style="max-height:9rem"></textarea>
-            <button v-if="aiDrafts" type="button" @click="suggestReply" :disabled="suggesting" class="p-2.5 rounded-xl text-nexus-500 hover:text-accent-emerald hover:bg-accent-emerald/10 transition-colors shrink-0 disabled:opacity-40" :title="$t('chat.suggestReply')" :aria-label="$t('chat.suggestReply')">
+            <textarea ref="replyBox" v-model="replyText" @input="onReplyInput(); growReply()" @keydown.tab.prevent="selectTemplate" @keydown.enter.exact.prevent="sendReply" rows="1" :placeholder="$t('chat.typePlaceholder')" class="input-premium flex-1 min-w-0 resize-none leading-snug" style="max-height:9rem"></textarea>
+            <button v-if="aiDrafts" type="button" @click="suggestReply" :disabled="suggesting" class="p-1.5 sm:p-2.5 rounded-xl text-nexus-500 hover:text-accent-emerald hover:bg-accent-emerald/10 transition-colors shrink-0 disabled:opacity-40" :title="$t('chat.suggestReply')" :aria-label="$t('chat.suggestReply')">
               <svg v-if="!suggesting" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" /></svg>
               <span v-else class="block w-5 h-5 rounded-full border-2 border-accent-emerald/30 border-t-accent-emerald animate-spin"></span>
             </button>
-            <button type="button" @click="showScheduleModal = true" class="p-2.5 rounded-xl text-nexus-500 hover:text-accent-amber hover:bg-accent-amber/10 transition-colors shrink-0" title="Schedule message">
+            <button type="button" @click="showScheduleModal = true" class="p-1.5 sm:p-2.5 rounded-xl text-nexus-500 hover:text-accent-amber hover:bg-accent-amber/10 transition-colors shrink-0" title="Schedule message">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             </button>
-            <button type="submit" :disabled="!replyText.trim() && !replyImage" class="btn-primary px-5 disabled:opacity-30">{{ $t('chat.send') }}</button>
+            <button type="submit" :disabled="!replyText.trim() && !replyImage" class="btn-primary px-2.5 sm:px-5 disabled:opacity-30 shrink-0" :aria-label="$t('chat.send')"><span class="hidden sm:inline">{{ $t('chat.send') }}</span><svg class="sm:hidden w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" /></svg></button>
           </form>
           <p v-if="draftNotice" :class="['mt-2 text-[11px]', draftNotice.error ? 'text-accent-rose' : 'text-accent-emerald']">{{ draftNotice.text }}</p>
           <!-- Scheduled messages indicator -->
