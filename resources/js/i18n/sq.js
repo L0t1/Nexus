@@ -41,6 +41,7 @@ export default {
     upgradeMessage: 'është e bllokuar. Përmirësoni planin tuaj për ta zhbllokuar.',
     rateExperience: 'Zgjidhni një vlerësim',
     pagination: 'Faqet',
+    saving: 'Duke ruajtur…',
   },
 
   // ─── Status Labels (StatusBadge) ───────────────────
@@ -274,6 +275,7 @@ export default {
     custom: 'Personalizuar',
     messageBody: 'Trupi i Mesazhit',
     variables: 'Variablat',
+    placeholder: 'Përshëndetje {customer_name}, faleminderit për porosinë! Niset sot.',
   },
 
   // ─── Follow-Ups ───────────────────────────────────
@@ -655,6 +657,8 @@ export default {
     deleteTitle: 'Fshi Produktin?',
     deleteConfirm: 'Jeni i sigurt që doni të fshini {name}? Ky veprim nuk mund të kthehet mbrapsht.',
     skuHint: 'Lini bosh për gjenerim automatik',
+    namePlaceholder: 'p.sh. Duks i zi',
+    detailsPlaceholder: 'Materiali, masat, udhëzimet e larjes…',
   },
 
   // ─── Contacts ───────────────────────────────────────

@@ -41,6 +41,7 @@ export default {
     upgradeMessage: 'is locked. Upgrade your plan to unlock this feature.',
     rateExperience: 'Select a rating',
     pagination: 'Pages',
+    saving: 'Saving…',
   },
 
   // ─── Status Labels (StatusBadge) ───────────────────
@@ -274,6 +275,7 @@ export default {
     custom: 'Custom',
     messageBody: 'Message Body',
     variables: 'Variables',
+    placeholder: 'Hi {customer_name}, thanks for your order! It ships today.',
   },
 
   // ─── Follow-Ups ───────────────────────────────────
@@ -655,6 +657,8 @@ export default {
     deleteTitle: 'Delete Product?',
     deleteConfirm: 'Are you sure you want to permanently delete {name}? This action cannot be undone.',
     skuHint: 'Leave empty to auto-generate',
+    namePlaceholder: 'e.g. Black hoodie',
+    detailsPlaceholder: 'Material, sizes, care instructions…',
   },
 
   // ─── Contacts ───────────────────────────────────────

@@ -73,7 +73,7 @@
               <div class="flex justify-end gap-2 pt-2">
                 <button type="button" @click="showModal = false" class="btn-secondary text-sm px-4 py-2">{{ $t('common.cancel') }}</button>
                 <button type="submit" :disabled="form.processing" class="btn-primary text-sm px-4 py-2">
-                  {{ form.processing ? $t('common.saving') || '...' : (editing ? $t('common.save') : $t('common.create')) }}
+                  {{ form.processing ? $t('common.saving') : (editing ? $t('common.save') : $t('common.create')) }}
                 </button>
               </div>
             </form>
