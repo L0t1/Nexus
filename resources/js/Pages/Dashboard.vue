@@ -3,7 +3,7 @@
     <div class="space-y-6">
       <!-- Welcome -->
       <div class="animate-fade-in">
-        <h2 class="text-2xl font-bold text-nexus-100">{{ $t('dashboard.welcomeBack') }}<span class="text-gradient">, {{ $page.props.auth?.name?.split(' ')[0] }}</span></h2>
+        <h2 class="text-2xl font-bold text-nexus-100">{{ $t('dashboard.welcomeBack') }}<span class="text-gradient">, {{ $page.props.auth?.user?.name?.split(' ')[0] }}</span></h2>
         <p class="text-nexus-500 text-sm mt-1">{{ $t('dashboard.subtitle') }}</p>
       </div>
 
@@ -33,7 +33,7 @@
             </div>
             <span class="text-[10px] font-semibold uppercase tracking-wider text-nexus-600">{{ $t('dashboard.revenue') }}</span>
           </div>
-          <div class="text-3xl font-bold text-nexus-100 tracking-tight">€{{ Number(stats.revenue_today ?? 0).toFixed(0) }}</div>
+          <div class="text-3xl font-bold text-nexus-100 tracking-tight">{{ money(stats.revenue_today) }}</div>
           <div class="text-xs text-accent-emerald mt-1">{{ $t('dashboard.todaysEarnings') }}</div>
         </div>
 
@@ -102,7 +102,7 @@
                   </div>
                 </td>
                 <td><StatusBadge :status="order.fulfillment_status" /></td>
-                <td class="text-right font-medium text-nexus-200">€{{ Number(order.total).toFixed(2) }}</td>
+                <td class="text-right font-medium text-nexus-200">{{ money(order.total) }}</td>
               </tr>
             </tbody>
             </table>
@@ -145,7 +145,7 @@
             <h3 class="text-sm font-semibold text-nexus-200">{{ $t('dashboard.codToCollect') }}</h3>
             <p class="text-xs text-nexus-500 mt-0.5">{{ stats.cod_pending }} {{ $t('dashboard.codDescription') }}</p>
           </div>
-          <div class="text-2xl font-bold text-gradient-warm">€{{ Number(stats.cod_amount ?? 0).toFixed(2) }}</div>
+          <div class="text-2xl font-bold text-gradient-warm">{{ money(stats.cod_amount) }}</div>
         </div>
       </div>
     </div>
@@ -153,6 +153,9 @@
 </template>
 
 <script setup>
+import { formatMoney } from '@/lib/money.js';
+import { usePage as usePageForMoney } from '@inertiajs/vue3';
+const money = (v) => formatMoney(v, usePageForMoney().props.auth?.merchant?.currency || 'EUR');
 import { computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';

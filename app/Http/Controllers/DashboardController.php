@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SalesMetrics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -19,22 +20,21 @@ class DashboardController extends Controller
 
         // Single aggregated query replaces 11 separate DB round-trips.
         // Cached for 60 seconds per merchant to protect under rapid refreshes.
+        // Cached briefly per merchant to absorb rapid refreshes. "Today" and
+        // "this month" are the merchant's, and revenue counts only confirmed,
+        // not cancelled or returned, orders.
         $stats = Cache::remember("dashboard:stats:{$merchant->id}", 60, function () use ($merchant) {
-            $todayStart = now()->startOfDay()->toDateTimeString();
-            $monthStart = now()->startOfMonth()->toDateTimeString();
+            $metrics = new SalesMetrics($merchant);
+            $today = $metrics->totals($metrics->now()->startOfDay());
+            $month = $metrics->totals($metrics->now()->startOfMonth());
 
             $orderStats = $merchant->orders()
                 ->selectRaw("
                     COUNT(*) as total_orders,
-                    SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as orders_today,
-                    SUM(CASE WHEN fulfillment_status IN ('draft','confirmed','processing') THEN 1 ELSE 0 END) as pending_orders,
+                    SUM(CASE WHEN fulfillment_status IN ('draft','confirmed') THEN 1 ELSE 0 END) as pending_orders,
                     SUM(CASE WHEN fulfillment_status IN ('dispatched','in_transit','out_for_delivery') THEN 1 ELSE 0 END) as in_transit,
-                    SUM(CASE WHEN fulfillment_status = 'delivered' THEN 1 ELSE 0 END) as delivered,
-                    SUM(CASE WHEN created_at >= ? THEN total ELSE 0 END) as revenue_today,
-                    SUM(CASE WHEN created_at >= ? THEN total ELSE 0 END) as revenue_month,
-                    SUM(CASE WHEN payment_method = 'cod' AND payment_status = 'pending' AND fulfillment_status = 'delivered' THEN 1 ELSE 0 END) as cod_pending_count,
-                    SUM(CASE WHEN payment_method = 'cod' AND payment_status = 'pending' AND fulfillment_status = 'delivered' THEN total ELSE 0 END) as cod_amount
-                ", [$todayStart, $todayStart, $monthStart])
+                    SUM(CASE WHEN fulfillment_status = 'delivered' THEN 1 ELSE 0 END) as delivered
+                ")
                 ->first();
 
             $convStats = $merchant->conversations()
@@ -46,17 +46,18 @@ class DashboardController extends Controller
 
             return [
                 'total_orders' => (int) $orderStats->total_orders,
-                'orders_today' => (int) $orderStats->orders_today,
+                'orders_today' => $today['orders'],
                 'pending_orders' => (int) $orderStats->pending_orders,
                 'in_transit' => (int) $orderStats->in_transit,
                 'delivered' => (int) $orderStats->delivered,
-                'revenue_today' => round((float) $orderStats->revenue_today, 2),
-                'revenue_month' => round((float) $orderStats->revenue_month, 2),
+                'revenue_today' => $today['revenue'],
+                'revenue_month' => $month['revenue'],
                 'active_conversations' => (int) $convStats->active_conversations,
                 'unread_conversations' => (int) $convStats->unread_conversations,
                 'total_contacts' => $merchant->contacts()->count(),
-                'cod_pending' => (int) $orderStats->cod_pending_count,
-                'cod_amount' => round((float) $orderStats->cod_amount, 2),
+                // Cash couriers have collected and not yet paid to the merchant.
+                'cod_pending' => $merchant->orders()->codPending()->count(),
+                'cod_amount' => round((float) $merchant->orders()->codPending()->sum('total'), 2),
             ];
         });
 

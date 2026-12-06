@@ -29,13 +29,13 @@ class ForecastController extends Controller
         $salesHistory = Cache::remember($cacheKey, 3600, function () use ($merchant) {
             $orders = $merchant->orders()
                 ->where('created_at', '>=', now()->subDays(90))
-                ->whereIn('fulfillment_status', ['confirmed', 'dispatched', 'delivered'])
+                ->countable() // confirmed, in delivery or delivered; not cancelled or returned
                 ->select('items', 'created_at')
                 ->get();
 
             $daily = [];
             foreach ($orders as $order) {
-                $date = $order->created_at->format('Y-m-d');
+                $date = $order->created_at->timezone($merchant->timezone())->format('Y-m-d');
                 foreach ($order->items ?? [] as $item) {
                     $name = $item['name'] ?? 'Unknown';
                     $daily[$name][$date] = ($daily[$name][$date] ?? 0) + ($item['qty'] ?? 1);
@@ -93,13 +93,13 @@ class ForecastController extends Controller
         // Get sales data for last 60 days
         $orders = $merchant->orders()
             ->where('created_at', '>=', now()->subDays(60))
-            ->whereIn('fulfillment_status', ['confirmed', 'dispatched', 'delivered'])
+            ->countable() // confirmed, in delivery or delivered; not cancelled or returned
             ->select('items', 'created_at')
             ->get();
 
         $productDailySales = [];
         foreach ($orders as $order) {
-            $date = $order->created_at->format('Y-m-d');
+            $date = $order->created_at->timezone($merchant->timezone())->format('Y-m-d');
             foreach ($order->items ?? [] as $item) {
                 $name = $item['name'] ?? 'Unknown';
                 $productDailySales[$name][$date] = ($productDailySales[$name][$date] ?? 0) + ($item['qty'] ?? 1);
