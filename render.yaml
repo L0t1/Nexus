@@ -5,6 +5,7 @@ services:
     dockerfilePath: docker/Dockerfile
     region: frankfurt # You can change this to your preferred region (e.g., oregon, ohio)
     plan: free # Change to starter/pro for production
+    healthCheckPath: /up # Laravel's built-in health route
     envVars:
       - key: APP_ENV
         value: production
