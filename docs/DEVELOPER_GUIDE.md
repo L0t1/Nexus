@@ -10,10 +10,13 @@ Nexus is a single Laravel application with a Vue front end served through Inerti
 6. [Plans](#plans)
 7. [Orders, stock and delivery](#orders-stock-and-delivery)
 8. [Messaging and channels](#messaging-and-channels)
-9. [Adding a channel](#adding-a-channel)
-10. [AI](#ai)
-11. [Analytics](#analytics)
-12. [Deployment](#deployment)
+9. [Connecting channels](#connecting-channels)
+10. [Adding a channel](#adding-a-channel)
+11. [AI](#ai)
+12. [Analytics](#analytics)
+13. [Environment variables](#environment-variables)
+14. [Deployment](#deployment)
+15. [Troubleshooting](#troubleshooting)
 
 ## Stack
 
@@ -96,6 +99,23 @@ Without the worker and the scheduler, replies stay "queued" and nothing schedule
 - **Inbox teamwork:** conversations can be assigned to a team member (`PATCH /inbox/{id}/assign`) and carry internal notes (`conversation_notes`) that are never sent. The list filters by Mine and Unassigned.
 - **Search:** use `App\Support\Search::apply($query, $columns, $term)`. It is case-insensitive on PostgreSQL (where `LIKE` is case-sensitive) and treats `%` and `_` literally.
 
+## Connecting channels
+
+Every channel is optional: a shop can run on manual orders, order forms and the website chat without any Meta account.
+
+**Meta (Messenger, Instagram, WhatsApp).** One Meta app serves every shop.
+
+1. Create a Business app at developers.facebook.com and add Facebook Login for Business, Messenger, Instagram and WhatsApp.
+2. Set `META_APP_ID`, `META_APP_SECRET`, a long random `META_VERIFY_TOKEN`, and `META_WHATSAPP_CONFIG_ID` (the Embedded Signup configuration).
+3. Valid OAuth redirect URI: `https://<host>/auth/meta/callback`.
+4. Webhook callback URL: `https://<host>/api/webhooks/meta` with the verify token, subscribed to `messages` for WhatsApp and Instagram. Nexus subscribes each connected Page itself to `messages`, `messaging_postbacks`, `message_deliveries` and `message_reads`.
+5. Requested permissions: `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`, `business_management`, `instagram_basic`, `instagram_manage_messages`, plus WhatsApp's through Embedded Signup. Serving shops other than your own needs Meta App Review, Advanced Access and business verification.
+
+Without `META_APP_SECRET` the webhook answers 503 and processes nothing. Page tokens are exchanged on the server and stored encrypted on the channel.
+
+**Telegram.** The shop creates a bot with @BotFather and pastes its token on the Channels page (Pro and up). Nexus checks it with `getMe`, then calls `setWebhook` with `https://<host>/api/webhooks/telegram/<channel key>` and a random secret that every update must carry in `X-Telegram-Bot-Api-Secret-Token`. `APP_URL` must be the public HTTPS address.
+
+**Website chat.** The Channels page gives a snippet: `<script src="https://<host>/widget/nexus-chat.js" data-nexus-key="<key>" defer></script>`. List the sites allowed to use it (for example `https://shop.example`); requests from other origins are refused. The key identifies the shop only and is safe in page source.
 ## Adding a channel
 
 1. Add the platform to `App\Enums\Platform` (label and reply window).
@@ -123,9 +143,40 @@ Without the worker and the scheduler, replies stay "queued" and nothing schedule
 - days and months follow the shop's time zone (Settings → time zone);
 - return rate = returned ÷ (delivered + returned) for orders that finished in the period.
 
+## Environment variables
+
+| Variable | Needed for | Notes |
+| --- | --- | --- |
+| `APP_KEY` | Everything | Encrypts sessions and stored channel credentials. Changing it makes stored tokens unreadable. |
+| `APP_ENV`, `APP_DEBUG`, `APP_URL` | Everything | `production`, `false`, and the public HTTPS address (webhooks are built from it). |
+| `DB_URL` (or `DB_CONNECTION`, `DB_HOST`…) | Everything | PostgreSQL in production. |
+| `QUEUE_CONNECTION` | Outbound messages, AI | `database` by default; needs a worker. |
+| `MAIL_*` | Password reset, verification | Without mail, reset links cannot be delivered. |
+| `REQUIRE_EMAIL_VERIFICATION` | Sign-up | `true` blocks unverified accounts. |
+| `PLAN_TRIAL_TIER`, `PLAN_TRIAL_DAYS`, `PLAN_SALES_EMAIL` | Plans | Trial for new shops; the address shown for plan changes. |
+| `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_WHATSAPP_CONFIG_ID`, `META_GRAPH_VERSION` | Meta channels | Optional. Graph version defaults to v26.0. |
+| `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EXTRACTION_MODEL` | AI | Optional. Without a key, AI features say they are not configured. |
+| `FILESYSTEM_DISK` | Uploads | `public` on a persistent disk, or S3, in production (see Troubleshooting). |
 ## Deployment
 
 - `Dockerfile` builds one image. `docker/start.sh` caches config, routes and views, runs `php artisan migrate --force` (additive migrations only; never `migrate:fresh`), then starts Apache, the queue worker and the scheduler under supervisord. Set `PROCESS_ROLE=web` to run only Apache when the worker and scheduler run elsewhere.
 - `render.yaml` describes the Render service: `APP_ENV=production`, `APP_DEBUG=false`, a generated `APP_KEY`, and `DB_URL` for the Neon PostgreSQL database. A free Render instance sleeps when idle, and so do its queue worker and scheduler.
 - Set these secrets in the host's dashboard, never in the repository: `APP_KEY`, `DB_URL`, `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_WHATSAPP_CONFIG_ID`, `OPENAI_API_KEY`, and the mail settings.
 - Every response carries hardening headers (`App\Http\Middleware\SecurityHeaders`); session cookies are `secure` unless `SESSION_SECURE_COOKIE=false`.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Replies stay "queued" | No queue worker. Run `php artisan queue:work` (the container does this unless `PROCESS_ROLE=web`). |
+| Scheduled messages or follow-ups never go out | No scheduler. Run `php artisan schedule:work`. |
+| A message fails with "outside the 24-hour window" | The customer last wrote more than 24 hours ago. Wait for them to write, or use an approved WhatsApp template outside Nexus. |
+| Meta webhook verification fails | `META_VERIFY_TOKEN` differs from the one in the Meta app, or the URL is not `https://<host>/api/webhooks/meta`. |
+| Meta webhooks return 503 or 403 | 503: `META_APP_SECRET` is not set, so signatures cannot be checked. 403: the secret does not match the Meta app. |
+| Telegram messages do not arrive | `APP_URL` is not the public HTTPS address; reconnect the bot after fixing it so the webhook is set again. |
+| The website chat bubble does not appear | The site's origin is not in the allowed list, or the snippet's key belongs to a deleted channel. Check the browser console. |
+| AI buttons say "not configured" | `OPENAI_API_KEY` is empty; `php artisan ai:test` checks it. |
+| AI says no credits left | The plan's monthly AI credits are used up; they reset on the 1st in the shop's time zone. |
+| Product or chat images disappear after a deploy | The container disk is temporary. Use a persistent disk or S3 for `FILESYSTEM_DISK`. |
+| Pages are blank in local development | A stale `public/hot` file from an old `npm run dev`; delete it. |
+| A user cannot sign in as `admin@nexus.test` on production | Intended: demo accounts are refused outside local environments. |

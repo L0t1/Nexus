@@ -52,12 +52,22 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
-      - name: Install NPM dependencies and build
-        run: |
-          npm ci
-          npm run build
+      - name: Install NPM dependencies
+        run: npm ci
+
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Static analysis (Larastan)
+        run: php -d memory_limit=2G vendor/bin/phpstan analyse --no-progress
+
+      - name: Frontend tests (Vitest)
+        run: npm test
+
+      - name: Production build
+        run: npm run build
 
       - name: Run migrations (SQLite)
         run: php artisan migrate --force
@@ -91,6 +101,14 @@ jobs:
 
       - name: Composer audit (known CVEs)
         run: composer audit
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: npm audit (high and critical)
+        run: npm audit --audit-level=high
 
   build-docker:
     name: Build Docker image
