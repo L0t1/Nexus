@@ -7,7 +7,7 @@
           <p class="text-nexus-500 text-sm mt-1">{{ $t('products.subtitle') }}</p>
         </div>
         <div class="flex items-center gap-2">
-          <a href="/export/products" class="btn-secondary text-sm">{{ $t('common.export') }}</a>
+          <a v-if="$page.props.auth?.user?.roles?.includes('admin')" href="/export/products" class="btn-secondary text-sm">{{ $t('common.export') }}</a>
           <button @click="openCreateModal" class="btn-primary text-sm flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
             {{ $t('products.addProduct') }}

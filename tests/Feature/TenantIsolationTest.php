@@ -57,6 +57,17 @@ class TenantIsolationTest extends TestCase
         $this->actingAs($agent)->get("/contacts/{$contact->id}")->assertOk();
     }
 
+    public function test_only_shop_admins_can_export_customer_data(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner();
+        $agent = $this->agentFor($merchant);
+
+        foreach (['/export/orders', '/export/contacts', '/export/products'] as $url) {
+            $this->actingAs($agent)->get($url)->assertForbidden();
+            $this->actingAs($owner)->get($url)->assertOk();
+        }
+    }
+
     public function test_template_search_never_returns_another_merchants_templates(): void
     {
         [$ownerA, $merchantA] = $this->merchantWithOwner();

@@ -191,10 +191,12 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
 
     // ── Tier 1 Features ──────────────────────────────────────────────────
 
-    // CSV Exports
-    Route::get('/export/orders', [ExportController::class, 'orders'])->name('export.orders');
-    Route::get('/export/contacts', [ExportController::class, 'contacts'])->name('export.contacts');
-    Route::get('/export/products', [ExportController::class, 'products'])->name('export.products');
+    // CSV exports hold every customer's contact details: shop admins only.
+    Route::middleware(['role:admin', 'feature:exports'])->group(function () {
+        Route::get('/export/orders', [ExportController::class, 'orders'])->name('export.orders');
+        Route::get('/export/contacts', [ExportController::class, 'contacts'])->name('export.contacts');
+        Route::get('/export/products', [ExportController::class, 'products'])->name('export.products');
+    });
 
     // Tags & Segmentation
     Route::middleware('feature:tags')->group(function () {
