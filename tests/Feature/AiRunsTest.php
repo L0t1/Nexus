@@ -103,6 +103,33 @@ class AiRunsTest extends TestCase
         $this->assertStringContainsString('Rate limit', $run->error);
     }
 
+    public function test_agents_get_a_draft_and_nothing_is_sent(): void
+    {
+        [$owner, $merchant] = $this->merchantWithOwner('ultimate');
+        $message = $this->inbound($merchant, 'A e keni kapelen ne te zeze?');
+        $this->openAi(['Po, e kemi. Cmimi eshte 12 EUR.'], 800, 20);
+
+        $this->actingAs($owner)->postJson("/inbox/{$message->conversation_id}/suggest-reply")
+            ->assertOk()->assertJson(['draft' => 'Po, e kemi. Cmimi eshte 12 EUR.']);
+
+        $this->assertSame(0, Message::where('direction', 'outbound')->count());
+        $this->assertSame('suggestion', AiRun::sole()->purpose);
+        $this->assertSame(1, $merchant->fresh()->ai_monthly_messages_count);
+    }
+
+    public function test_drafts_need_the_ai_plan_and_the_shop_own_conversation(): void
+    {
+        [$pro, $proShop] = $this->merchantWithOwner('pro');
+        $proMessage = $this->inbound($proShop, 'Hello');
+        $this->actingAs($pro)->postJson("/inbox/{$proMessage->conversation_id}/suggest-reply")->assertStatus(403);
+
+        [, $merchant] = $this->merchantWithOwner('ultimate');
+        $message = $this->inbound($merchant, 'Hello');
+        [$otherUltimate] = $this->merchantWithOwner('ultimate');
+        $this->actingAs($otherUltimate)->postJson("/inbox/{$message->conversation_id}/suggest-reply")->assertNotFound();
+        $this->assertSame(0, AiRun::count());
+    }
+
     public function test_cut_off_replies_are_not_sent(): void
     {
         [, $merchant] = $this->merchantWithOwner('ultimate');

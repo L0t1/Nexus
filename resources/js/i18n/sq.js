@@ -150,6 +150,9 @@ export default {
     formerMember: 'Ish-anëtar i ekipit',
     noNotes: 'Ende pa shënime.',
     noteFailed: 'Shënimi nuk u ruajt.',
+    suggestReply: 'Shkruaj një draft me AI',
+    draftReady: 'Drafti i AI është gati. Kontrollojeni dhe ndryshojeni para se ta dërgoni; asgjë nuk u dërgua.',
+    draftFailed: 'AI nuk arriti të shkruajë një draft.',
   },
 
   // ─── Navigation ───────────────────────────────────

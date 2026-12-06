@@ -134,6 +134,9 @@ Route::middleware(['auth', 'verified.optional'])->group(function () {
         Route::patch('/inbox/{conversation}/status', [InboxController::class, 'updateStatus'])->name('inbox.status');
         Route::post('/inbox/{conversation}/notes', [InboxController::class, 'storeNote'])->name('inbox.notes.store');
         Route::delete('/inbox/notes/{note}', [InboxController::class, 'destroyNote'])->name('inbox.notes.destroy');
+        Route::post('/inbox/{conversation}/suggest-reply', [InboxController::class, 'suggestReply'])
+            ->middleware(['feature:ai_chat', 'throttle:20,1'])
+            ->name('inbox.suggest-reply');
     });
 
     // Orders

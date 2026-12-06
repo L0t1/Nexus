@@ -17,18 +17,19 @@ class AiChatService
     public function __construct(private OpenAiClient $ai) {}
 
     /**
-     * Generate an AI auto-reply for an inbound customer message. Returns the
-     * reply text, or null when the AI is not configured, fails, or answers
-     * with something that should not be sent to a customer.
+     * Generate an AI reply to an inbound customer message: sent automatically
+     * ('reply') or shown to an agent as an editable draft ('suggestion').
+     * Returns the text, or null when the AI is not configured, fails, or
+     * answers with something that should not reach a customer.
      */
-    public function generateReply(Message $inboundMessage, Conversation $conversation): ?string
+    public function generateReply(Message $inboundMessage, Conversation $conversation, string $purpose = 'reply'): ?string
     {
         $merchant = $conversation->merchant;
         if (! OpenAiClient::configured() || ! $merchant) {
             return null;
         }
 
-        $result = $this->ai->chat($merchant, 'reply', (string) config('services.openai.chat_model', 'gpt-4.1-mini'), self::PROMPT_VERSION,
+        $result = $this->ai->chat($merchant, $purpose, (string) config('services.openai.chat_model', 'gpt-4.1-mini'), self::PROMPT_VERSION,
             array_merge([['role' => 'system', 'content' => $this->buildSystemPrompt($merchant)]], $this->buildMessageHistory($conversation, $inboundMessage)),
             ['temperature' => 0.6, 'max_tokens' => 400],
             ['conversation_id' => $conversation->id, 'message_id' => $inboundMessage->id],

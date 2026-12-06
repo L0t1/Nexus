@@ -150,6 +150,9 @@ export default {
     formerMember: 'Former team member',
     noNotes: 'No notes yet.',
     noteFailed: 'The note could not be saved.',
+    suggestReply: 'Draft a reply with AI',
+    draftReady: 'AI draft ready. Check it and edit before you send; nothing was sent.',
+    draftFailed: 'The AI could not write a draft.',
   },
 
   // ─── Navigation ───────────────────────────────────

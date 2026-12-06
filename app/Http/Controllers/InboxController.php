@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Ai\OpenAiClient;
 use App\Channels\ChannelApiException;
 use App\Channels\ChannelRegistry;
 use App\Models\ActivityLog;
@@ -10,8 +11,10 @@ use App\Models\Conversation;
 use App\Models\ConversationNote;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\AiChatService;
 use App\Services\OutboundMessageService;
 use App\Support\Search;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -90,6 +93,37 @@ class InboxController extends Controller
             'notes' => fn () => $conversation->notes()->with('author:id,name')->latest()->limit(100)->get(),
             'team' => fn () => $merchant->team()->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /**
+     * Draft a reply with AI for the agent to edit and send themselves. Nothing
+     * reaches the customer from here.
+     */
+    public function suggestReply(Request $request, Conversation $conversation, AiChatService $ai): JsonResponse
+    {
+        $merchant = $request->user()->merchant;
+        abort_unless($conversation->belongsToMerchant($merchant), 404);
+
+        if (! OpenAiClient::configured()) {
+            return response()->json(['message' => 'AI is not set up on this server.'], 422);
+        }
+        if (! $merchant->entitlements()->hasAiCredits()) {
+            return response()->json(['message' => 'No AI credits left this month.'], 422);
+        }
+
+        $inbound = $conversation->messages()->where('direction', 'inbound')->whereNotNull('body')->latest('id')->first();
+        if (! $inbound) {
+            return response()->json(['message' => 'There is no customer message to answer yet.'], 422);
+        }
+
+        $draft = $ai->generateReply($inbound, $conversation, 'suggestion');
+        if ($draft === null) {
+            return response()->json(['message' => 'The AI could not write a usable draft. Try again or write the reply yourself.'], 422);
+        }
+
+        $merchant->consumeAiCredits(1);
+
+        return response()->json(['draft' => $draft]);
     }
 
     /** Assign the conversation to a team member, or clear the assignment. */
