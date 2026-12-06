@@ -206,6 +206,14 @@ class Merchant extends Model
             && ($this->subscription_expires_at === null || $this->subscription_expires_at->isFuture());
     }
 
+    /** The current date stamp (Ymd) for a shop, in its own time zone. */
+    public static function dateStamp(?int $merchantId): string
+    {
+        $tz = $merchantId ? static::withTrashed()->find($merchantId)?->timezone() : null;
+
+        return now($tz ?? config('app.timezone'))->format('Ymd');
+    }
+
     public function timezone(): string
     {
         return $this->timezone ?: self::DEFAULT_TIMEZONE;
@@ -221,7 +229,8 @@ class Merchant extends Model
     public function resetAiCounterIfNewMonth(): void
     {
         $resetAt = $this->ai_messages_reset_at;
-        $monthStart = now()->startOfMonth();
+        // The allowance renews on the 1st in the shop's own time zone.
+        $monthStart = now($this->timezone())->startOfMonth()->utc();
 
         if ($resetAt === null || $resetAt->lt($monthStart)) {
             $this->forceFill([

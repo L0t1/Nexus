@@ -70,6 +70,17 @@ class AnalyticsTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_order_numbers_carry_the_shops_date(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-03-10 20:00:00', 'UTC')); // already 11 March in Tokyo
+        [$owner, $merchant] = $this->merchantWithOwner('pro', ['timezone' => 'Asia/Tokyo']);
+        $product = Product::withoutGlobalScopes()->create(['merchant_id' => $merchant->id, 'name' => 'Cap', 'price' => 10, 'stock' => 100, 'is_active' => true]);
+
+        $this->assertStringStartsWith('NX-20260311-', $this->order($merchant, $owner, $product, 1)->order_number);
+
+        Carbon::setTestNow();
+    }
+
     public function test_return_rate_is_returned_over_finished_orders(): void
     {
         [$owner, $merchant] = $this->merchantWithOwner('pro');

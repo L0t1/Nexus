@@ -33,7 +33,7 @@ class Invoice extends Model
         parent::boot();
         static::creating(function (Invoice $inv) {
             if (empty($inv->invoice_number)) {
-                $inv->invoice_number = 'INV-'.date('Ymd').'-'.strtoupper(Str::random(5));
+                $inv->invoice_number = 'INV-'.Merchant::dateStamp($inv->merchant_id).'-'.strtoupper(Str::random(5));
             }
         });
     }

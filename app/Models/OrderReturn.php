@@ -33,7 +33,7 @@ class OrderReturn extends Model
         parent::boot();
         static::creating(function (OrderReturn $r) {
             if (empty($r->return_number)) {
-                $r->return_number = 'RET-'.date('Ymd').'-'.strtoupper(Str::random(5));
+                $r->return_number = 'RET-'.Merchant::dateStamp($r->merchant_id).'-'.strtoupper(Str::random(5));
             }
         });
     }

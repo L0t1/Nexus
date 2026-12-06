@@ -18,7 +18,7 @@ class ForecastController extends Controller
         $this->generateForecasts($merchant);
 
         $forecasts = DemandForecast::where('merchant_id', $merchant->id)
-            ->where('forecast_date', '>=', now()->startOfDay())
+            ->where('forecast_date', '>=', now($merchant->timezone())->format('Y-m-d 00:00:00'))
             ->orderBy('forecast_date')
             ->orderByDesc('predicted_demand')
             ->get()
@@ -124,8 +124,9 @@ class ForecastController extends Controller
 
             // Generate 14-day forecast
             for ($d = 0; $d < 14; $d++) {
-                $forecastDate = now()->startOfDay()->addDays($d)->format('Y-m-d 00:00:00');
-                $dayOfWeek = now()->addDays($d)->dayOfWeek;
+                $day = now($merchant->timezone())->startOfDay()->addDays($d);
+                $forecastDate = $day->format('Y-m-d 00:00:00');
+                $dayOfWeek = $day->dayOfWeek;
 
                 // Weekend adjustment (usually lower)
                 $weekendFactor = in_array($dayOfWeek, [0, 6]) ? 0.7 : 1.0;

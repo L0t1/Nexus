@@ -187,6 +187,11 @@ export default {
     channels: 'Channels',
     orderForms: 'Order Forms',
     delivery: 'Delivery',
+    group_sell: 'Sell',
+    group_fulfil: 'Fulfil',
+    group_customers: 'Customers',
+    group_insights: 'Insights',
+    group_setup: 'Setup',
   },
 
   // ─── Page Titles ──────────────────────────────────
@@ -687,22 +692,6 @@ export default {
     unassigned: 'Unassigned',
     everyone: 'Everyone',
     assignedTo: 'Assigned to {name}',
-  },
-
-  // ─── Team Activity ────────────────────────────────
-  teamActivity: {
-    title: 'Team Activity',
-    subtitle: 'Agent performance and activity feed',
-    activeDays: 'active days',
-    actions: 'Actions',
-    perDay: 'Per Day',
-    activityBreakdown: 'Activity Breakdown',
-    activityFeed: 'Activity Feed',
-    system: 'System',
-    noActivity: 'No activity logged yet.',
-    last7: 'Last 7 days',
-    last14: 'Last 14 days',
-    last30: 'Last 30 days',
   },
 
   // ─── Settings ─────────────────────────────────────

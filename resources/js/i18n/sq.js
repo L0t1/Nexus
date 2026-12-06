@@ -187,6 +187,11 @@ export default {
     channels: 'Kanalet',
     orderForms: 'Formularët e porosive',
     delivery: 'Dërgesat',
+    group_sell: 'Shitje',
+    group_fulfil: 'Dërgesa',
+    group_customers: 'Klientët',
+    group_insights: 'Analiza',
+    group_setup: 'Konfigurimi',
   },
 
   // ─── Page Titles ──────────────────────────────────
@@ -687,22 +692,6 @@ export default {
     unassigned: 'Pa caktuar',
     everyone: 'Të gjitha',
     assignedTo: 'Caktuar te {name}',
-  },
-
-  // ─── Team Activity ────────────────────────────────
-  teamActivity: {
-    title: 'Aktiviteti i Ekipit',
-    subtitle: 'Performanca e agjentëve dhe rrjedha e aktivitetit',
-    activeDays: 'ditë aktive',
-    actions: 'Veprimet',
-    perDay: 'Në Ditë',
-    activityBreakdown: 'Ndarja e Aktivitetit',
-    activityFeed: 'Rrjedha e Aktivitetit',
-    system: 'Sistemi',
-    noActivity: 'Nuk ka aktivitet të regjistruar ende.',
-    last7: '7 ditët e fundit',
-    last14: '14 ditët e fundit',
-    last30: '30 ditët e fundit',
   },
 
   // ─── Settings ─────────────────────────────────────

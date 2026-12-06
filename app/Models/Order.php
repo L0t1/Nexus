@@ -91,8 +91,9 @@ class Order extends Model
 
         static::creating(function (Order $order) {
             if (empty($order->order_number)) {
-                // Example: NX-20261205-ABC12D
-                $order->order_number = 'NX-'.date('Ymd').'-'.strtoupper(Str::random(6));
+                // Example: NX-20261205-ABC12D, dated in the shop's time zone.
+                $order->order_number = 'NX-'.Merchant::dateStamp($order->merchant_id).'-'.strtoupper(Str::random(6));
+
             }
         });
     }
