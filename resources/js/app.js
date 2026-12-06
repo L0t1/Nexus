@@ -7,8 +7,9 @@ import '../css/app.css';
 createInertiaApp({
     title: (title) => title ? `${title} — NEXUS` : 'NEXUS',
     resolve: (name) => {
-        const pages = import.meta.glob('./Pages/**/*.vue', { eager: true });
-        return pages[`./Pages/${name}.vue`];
+        // Each page is its own chunk, loaded when first visited.
+        const pages = import.meta.glob('./Pages/**/*.vue');
+        return pages[`./Pages/${name}.vue`]();
     },
     setup({ el, App, props, plugin }) {
         const pinia = createPinia();

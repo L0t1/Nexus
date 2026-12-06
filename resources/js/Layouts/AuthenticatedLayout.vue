@@ -159,7 +159,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { usePage, router, Link } from '@inertiajs/vue3';
 import { useTheme } from '@/composables/useTheme.js';
 import { useI18n } from '@/i18n/index.js';
@@ -379,18 +379,22 @@ function isActive(href) {
 // Close mobile sidebar on route change
 watch(() => page.url, () => { mobileOpen.value = false; });
 
+// Keep the sidebar's scroll position across pages. The listener holds its own
+// element, because the ref is null once this layout unmounts.
+let navEl = null;
+const saveNavScroll = () => sessionStorage.setItem('nexus_sidebar_scroll', navEl.scrollTop);
+
 onMounted(() => {
-  if (sidebarNav.value) {
-    const savedScroll = sessionStorage.getItem('nexus_sidebar_scroll');
-    if (savedScroll) {
-      sidebarNav.value.scrollTop = parseInt(savedScroll, 10);
-    }
-    
-    sidebarNav.value.addEventListener('scroll', () => {
-      sessionStorage.setItem('nexus_sidebar_scroll', sidebarNav.value.scrollTop);
-    });
+  navEl = sidebarNav.value;
+  if (!navEl) return;
+  const savedScroll = sessionStorage.getItem('nexus_sidebar_scroll');
+  if (savedScroll) {
+    navEl.scrollTop = parseInt(savedScroll, 10);
   }
+  navEl.addEventListener('scroll', saveNavScroll, { passive: true });
 });
+
+onBeforeUnmount(() => navEl?.removeEventListener('scroll', saveNavScroll));
 
 const navItems = computed(() => {
   const features = merchant.value?.features || [];
