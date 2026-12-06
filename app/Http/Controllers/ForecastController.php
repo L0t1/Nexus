@@ -28,14 +28,14 @@ class ForecastController extends Controller
         $cacheKey = "merchant:{$merchant->id}:sales_history";
         $salesHistory = Cache::remember($cacheKey, 3600, function () use ($merchant) {
             $orders = $merchant->orders()
-                ->where('created_at', '>=', now()->subDays(90))
+                ->where('confirmed_at', '>=', now()->subDays(90))
                 ->countable() // confirmed, in delivery or delivered; not cancelled or returned
-                ->select('items', 'created_at')
+                ->select('items', 'confirmed_at')
                 ->get();
 
             $daily = [];
             foreach ($orders as $order) {
-                $date = $order->created_at->timezone($merchant->timezone())->format('Y-m-d');
+                $date = $order->confirmed_at->timezone($merchant->timezone())->format('Y-m-d');
                 foreach ($order->items ?? [] as $item) {
                     $name = $item['name'] ?? 'Unknown';
                     $daily[$name][$date] = ($daily[$name][$date] ?? 0) + ($item['qty'] ?? 1);
@@ -46,19 +46,24 @@ class ForecastController extends Controller
         });
 
         // Low stock alerts
+        // Low stock: what is left to sell (on hand minus reserved for confirmed orders).
         $lowStockProducts = $merchant->products()
             ->where('is_active', true)
-            ->where('stock', '<=', 10)
-            ->orderBy('stock')
-            ->get(['id', 'name', 'stock', 'sku']);
+            ->where('track_stock', true)
+            ->whereRaw('stock - reserved <= 10')
+            ->orderByRaw('stock - reserved')
+            ->get(['id', 'name', 'stock', 'reserved', 'sku'])
+            ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'stock' => $p->available]);
+        $productsByName = $merchant->products()->get(['id', 'name', 'stock', 'reserved'])->keyBy('name');
+        $weekEnd = now($merchant->timezone())->startOfDay()->addDays(7);
 
         // Restock recommendations
         $restockRecommendations = [];
         foreach ($forecasts as $productName => $productForecasts) {
-            $next7Days = $productForecasts->where('forecast_date', '<=', now()->addDays(7));
+            $next7Days = $productForecasts->filter(fn ($f) => $f->forecast_date->lt($weekEnd));
             $totalDemand = $next7Days->sum('predicted_demand');
-            $product = $merchant->products()->where('name', $productName)->first();
-            $currentStock = $product ? $product->stock : 0;
+            $product = $productsByName->get($productName);
+            $currentStock = $product ? $product->available : 0;
 
             if ($totalDemand > $currentStock) {
                 $restockRecommendations[] = [
@@ -91,15 +96,18 @@ class ForecastController extends Controller
         } // Already generated today
 
         // Get sales data for last 60 days
+        $tz = $merchant->timezone();
         $orders = $merchant->orders()
-            ->where('created_at', '>=', now()->subDays(60))
+            ->where('confirmed_at', '>=', now()->subDays(60))
             ->countable() // confirmed, in delivery or delivered; not cancelled or returned
-            ->select('items', 'created_at')
+            ->select('items', 'confirmed_at')
             ->get();
+        $productIds = $merchant->products()->pluck('id', 'name');
 
+        $rows = [];
         $productDailySales = [];
         foreach ($orders as $order) {
-            $date = $order->created_at->timezone($merchant->timezone())->format('Y-m-d');
+            $date = $order->confirmed_at->timezone($tz)->format('Y-m-d');
             foreach ($order->items ?? [] as $item) {
                 $name = $item['name'] ?? 'Unknown';
                 $productDailySales[$name][$date] = ($productDailySales[$name][$date] ?? 0) + ($item['qty'] ?? 1);
@@ -110,7 +118,7 @@ class ForecastController extends Controller
             // Fill missing days with 0
             $sales = [];
             for ($i = 59; $i >= 0; $i--) {
-                $date = now()->subDays($i)->format('Y-m-d');
+                $date = now($tz)->subDays($i)->format('Y-m-d');
                 $sales[] = $dailySales[$date] ?? 0;
             }
 
@@ -124,7 +132,7 @@ class ForecastController extends Controller
 
             // Generate 14-day forecast
             for ($d = 0; $d < 14; $d++) {
-                $day = now($merchant->timezone())->startOfDay()->addDays($d);
+                $day = now($tz)->startOfDay()->addDays($d);
                 $forecastDate = $day->format('Y-m-d 00:00:00');
                 $dayOfWeek = $day->dayOfWeek;
 
@@ -135,17 +143,22 @@ class ForecastController extends Controller
                 $predicted = max(0, round($recentAvg * $weekendFactor * $trendFactor));
                 $confidence = max(30, min(95, 85 - ($d * 3))); // Confidence decreases with distance
 
-                DemandForecast::updateOrCreate(
-                    ['merchant_id' => $merchant->id, 'product_name' => $productName, 'forecast_date' => $forecastDate],
-                    [
-                        'product_id' => $merchant->products()->where('name', $productName)->value('id'),
-                        'predicted_demand' => $predicted,
-                        'confidence' => $confidence,
-                        'trend' => $trend,
-                        'factors' => ['method' => 'moving_average_7d', 'weekend_adjusted' => in_array($dayOfWeek, [0, 6])],
-                    ]
-                );
+                $rows[] = [
+                    'merchant_id' => $merchant->id,
+                    'product_name' => $productName,
+                    'forecast_date' => $forecastDate,
+                    'product_id' => $productIds[$productName] ?? null,
+                    'predicted_demand' => $predicted,
+                    'confidence' => $confidence,
+                    'trend' => $trend,
+                    'factors' => json_encode(['method' => 'moving_average_7d', 'weekend_adjusted' => in_array($dayOfWeek, [0, 6])]),
+                ];
             }
+        }
+
+        // One statement per 500 rows instead of two queries per product and day.
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DemandForecast::upsert($chunk, ['merchant_id', 'product_name', 'forecast_date'], ['product_id', 'predicted_demand', 'confidence', 'trend', 'factors', 'updated_at']);
         }
 
         Cache::put($cacheKey, true, now()->endOfDay());

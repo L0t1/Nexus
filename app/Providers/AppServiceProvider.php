@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Outside production, lazy loading a relation throws, so N+1 queries
+        // show up in development and in the tests instead of in production.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         // Provider webhooks: generous, per source IP.
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(600)->by($request->ip()));
 
@@ -31,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(12)->by('v|'.$request->header('X-Visitor-Token', $request->ip())),
             Limit::perMinute(30)->by('ip|'.$request->ip()),
         ]);
+        // Customer photos are stored, so they get a tighter hourly cap.
+        RateLimiter::for('widget-upload', fn (Request $request) => Limit::perHour(20)->by('up|'.$request->ip()));
 
         // Public order forms.
         RateLimiter::for('order-form', fn (Request $request) => [
