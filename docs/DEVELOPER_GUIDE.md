@@ -71,7 +71,7 @@ Without the worker and the scheduler, replies stay "queued" and nothing schedule
 
 ## Tenancy and roles
 
-- Records belong to a merchant through `merchant_id` and the `BelongsToMerchant` trait. Its global scope applies **only when a user is signed in**. Public routes (order forms, the chat widget, webhooks), jobs and console commands must use `withoutGlobalScopes()` and filter by `merchant_id` themselves.
+- Records belong to a merchant through `merchant_id` and the `BelongsToMerchant` trait. Its global scope applies **only when a user is signed in**. Public routes (order forms, the chat widget, webhooks), jobs and console commands must use `withoutGlobalScope(MerchantScope::class)` and filter by `merchant_id` themselves. Never `withoutGlobalScopes()`: it also drops `SoftDeletes`, so deleted products, orders and contacts would come back.
 - A user's shop is `$user->merchant`: the shop they own, or the one that employs them (`merchant_id`). `Merchant::team()` is the owner plus their agents.
 - `admin` manages settings, channels, order forms and deletions; `agent` works the inbox and orders.
 - `tests/Feature/CrossTenantRoutesTest.php` sends every signed-in route that takes a record at another shop's record and expects 403 or 404 with nothing changed. A new route with a record parameter must be added to its `PARAMS` list.
@@ -95,7 +95,7 @@ Without the worker and the scheduler, replies stay "queued" and nothing schedule
 - **Inbound:** `routes/api.php` webhooks → a processor per provider (`MetaWebhookProcessor`, `TelegramWebhookProcessor`) verifies the signature or secret, normalises the payload to `InboundMessage`, and hands it to `ConversationService`, which de-duplicates by provider message id, finds or creates the contact and conversation, and triggers AI extraction and auto-reply when the plan allows.
 - **Outbound:** `OutboundMessageService::send()` stores the message and queues `SendOutboundMessage`, which calls the channel's adapter. Statuses: `queued`, `sent`, `delivered`, `read`, `failed` (with the provider's error, and a retry button), `logged` (manual conversations with no channel), `received` (inbound).
 - **Reply windows:** WhatsApp, Messenger and Instagram accept normal replies only within 24 hours of the customer's last message (`Conversation::replyWindow()`). The inbox, scheduled messages and follow-ups all respect it.
-- **Website chat:** `public/widget` is a script that calls `/api/widget/{key}/…` (CORS limited to the shop's allowed origins). Replies are stored and fetched by the widget, so they are marked sent directly.
+- **Website chat:** `public/widget` is a script that calls `/api/widget/{key}/…` (CORS limited to the shop's allowed origins). Replies are stored and fetched by the widget, so they are marked sent directly. Visitor photos go to `POST /api/widget/{key}/attachments` and are stored on the private `local` disk under `webchat/{merchant_id}/`; staff see them through `/inbox/media/{message}`, the visitor through a link signed for an hour. PHP's `upload_max_filesize` must be at least 5M (the widget shrinks large photos first, so 2M usually works).
 - **Inbox teamwork:** conversations can be assigned to a team member (`PATCH /inbox/{id}/assign`) and carry internal notes (`conversation_notes`) that are never sent. The list filters by Mine and Unassigned.
 - **Search:** use `App\Support\Search::apply($query, $columns, $term)`. It is case-insensitive on PostgreSQL (where `LIKE` is case-sensitive) and treats `%` and `_` literally.
 

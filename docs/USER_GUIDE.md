@@ -50,6 +50,7 @@ WhatsApp, Instagram and Messenger only accept normal replies within 24 hours of 
 
 - Conversations update every few seconds. Filter by status (open, pending, closed), by **Mine** or **Unassigned**, and search by name or phone.
 - **Assign** a conversation to a team member, and set its status.
+- **Tags** belong to the customer: add or remove them under the customer's name in a conversation, and filter the inbox by tag.
 - **Notes** are internal: your team sees them, the customer never does.
 - Type `/` for saved reply templates. Press Enter to send, Shift+Enter for a new line.
 - A failed message shows the reason and a **Retry** button.
@@ -58,7 +59,7 @@ WhatsApp, Instagram and Messenger only accept normal replies within 24 hours of 
 
 AI uses credits from your plan, and Settings → AI shows what was used.
 
-- **Order detection (Pro and Ultimate):** Nexus reads incoming messages for the customer's name, phone, city, address and the product, and fills the order form for you to check.
+- **Order detection (Pro and Ultimate):** Nexus reads incoming messages for the customer's name, phone, city, address and the product, and fills the order form for you to check. It also picks up the size or colour and delivery notes, says which details are still missing, and marks answers it was unsure about. An AI order is always a **draft**: a person confirms it.
 - **Reply drafts (Pro and Ultimate):** the ✨ button writes a reply into the box. Nothing is sent until you press Send, so you can edit it first.
 - **Auto-reply (Ultimate, off by default):** Nexus replies to customers by itself. Turn it on in Settings → AI.
 
@@ -76,11 +77,15 @@ Orders come from the inbox, AI drafts, order forms, or **Orders → New**.
 | Cancelled | The reservation is released back to stock. |
 | Returned | The items go back into stock. |
 
+- **Bulk status:** tick orders in the list to confirm, dispatch, deliver or cancel them together. Each order goes through the same checks as on its own page; any that cannot move (no stock, wrong status) stay as they are and are listed. Returns are done one by one, because each needs a restock choice.
+- **Possible duplicate:** an order page warns when the same phone number has other open orders from within three days.
+
 Each order keeps a history of every change and who made it. Order, invoice and return numbers use your shop's date. Invoices (Pro) print from the order page.
 
 ## Stock
 
 - Each product, or each variant (size, colour), has its own stock.
+- Products can have a **category** (filter the list by it) and a **cost price**, which only your team sees. Both are in the CSV export.
 - **Available** = on hand minus reserved. Confirming an order fails if there isn't enough.
 - Every change is logged under the product's stock history, and you can restock or adjust by hand with a note.
 
@@ -92,13 +97,15 @@ Each order keeps a history of every change and who made it. Order, invoice and r
 ## Order forms and the website chat
 
 - **Order forms** are public pages (`/f/your-form`) with the products you pick. Customers order without chatting; the order arrives as a draft or confirmed, as you choose.
-- The **website chat** puts a chat bubble on your site. Its conversations appear in the inbox like any other channel.
+- The **website chat** puts a chat bubble on your site. Its conversations appear in the inbox like any other channel. Visitors can send photos (JPG, PNG, WebP up to 5 MB; large phone photos are shrunk first). Photos are stored privately: your team sees them in the inbox, and the visitor sees their own.
 
 ## Analytics
 
 - Revenue and order counts include orders once they are confirmed, and leave out cancelled and returned ones.
 - Days and months follow your shop's time zone.
 - Return rate = returned ÷ (delivered + returned).
+- **COD collected** is money couriers actually paid you (settlements) in the period; **COD with couriers** is delivered cash orders not yet settled. Revenue is not cash.
+- **Delivery costs** are the courier fees of the period's orders. **Returning customers** are customers in the period who had ordered before.
 - Advanced analytics (Pro) breaks orders down by channel, status and city.
 
 ## Settings
