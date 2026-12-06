@@ -21,7 +21,7 @@ Artisan::command('ai:test', function () {
 
     $this->info('Starting OpenAI connection test...');
     $this->info("Using model: {$model}");
-    $this->info('API Key: '.substr($apiKey, 0, 12).'...'.substr($apiKey, -4));
+    $this->info('API key: configured (ends in '.substr($apiKey, -4).')');
 
     try {
         $response = Http::withToken($apiKey)

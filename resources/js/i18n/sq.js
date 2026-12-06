@@ -480,6 +480,10 @@ export default {
     autoOrderDesc2: 'që ju ta rishikoni. Shkoni te',
     orders: 'Porositë',
     autoOrderDesc3: 'për të konfirmuar ose redaktuar para dërgimit.',
+    runsReplies: 'Përgjigje të shkruara',
+    runsExtractions: 'Mesazhe të lexuara për porosi',
+    runsFailed: 'Të dështuara ose të refuzuara',
+    runsTokens: 'Tokenë të përdorur',
   },
 
   // ─── Analytics ────────────────────────────────────

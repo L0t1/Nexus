@@ -2,67 +2,51 @@
 
 namespace App\Services;
 
+use App\Ai\OpenAiClient;
 use App\Models\Conversation;
 use App\Models\Merchant;
 use App\Models\Message;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class AiChatService
 {
+    /** Bump when the prompt changes, so runs can be compared. */
+    public const PROMPT_VERSION = 'reply-2026-12-v2';
+
+    private const MAX_REPLY_CHARS = 1500;
+
+    public function __construct(private OpenAiClient $ai) {}
+
     /**
-     * Generate an AI auto-reply for an inbound customer message.
-     * Returns the reply text, or null if the AI cannot produce one.
+     * Generate an AI auto-reply for an inbound customer message. Returns the
+     * reply text, or null when the AI is not configured, fails, or answers
+     * with something that should not be sent to a customer.
      */
     public function generateReply(Message $inboundMessage, Conversation $conversation): ?string
     {
-        $apiKey = config('services.openai.api_key');
-
-        if (! $apiKey) {
-            Log::warning('AiChatService: no OpenAI API key configured');
-
-            return null;
-        }
-
         $merchant = $conversation->merchant;
-
-        if (! $merchant) {
+        if (! OpenAiClient::configured() || ! $merchant) {
             return null;
         }
 
-        $systemPrompt = $this->buildSystemPrompt($merchant);
-        $history = $this->buildMessageHistory($conversation, $inboundMessage);
+        $result = $this->ai->chat($merchant, 'reply', (string) config('services.openai.chat_model', 'gpt-4.1-mini'), self::PROMPT_VERSION,
+            array_merge([['role' => 'system', 'content' => $this->buildSystemPrompt($merchant)]], $this->buildMessageHistory($conversation, $inboundMessage)),
+            ['temperature' => 0.6, 'max_tokens' => 400],
+            ['conversation_id' => $conversation->id, 'message_id' => $inboundMessage->id],
+        );
 
-        try {
-            $response = Http::withToken($apiKey)
-                ->timeout(15)
-                ->post('https://api.openai.com/v1/chat/completions', [
-                    'model' => config('services.openai.chat_model', 'gpt-4.1-mini'),
-                    'messages' => array_merge(
-                        [['role' => 'system', 'content' => $systemPrompt]],
-                        $history,
-                    ),
-                    'temperature' => 0.6,
-                    'max_tokens' => 300,
-                ]);
+        if (! $result->ok()) {
+            return null;
+        }
 
-            if (! $response->successful()) {
-                Log::warning('AiChatService: OpenAI error', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
-
-                return null;
-            }
-
-            $reply = trim($response->json('choices.0.message.content') ?? '');
-
-            return $reply !== '' ? $reply : null;
-        } catch (\Exception $e) {
-            Log::error('AiChatService: exception', ['error' => $e->getMessage()]);
+        $reply = trim($result->content);
+        if ($result->run->output_tokens >= 400 || mb_strlen($reply) > self::MAX_REPLY_CHARS) {
+            // Cut off mid-sentence: better to let a person answer.
+            $this->ai->invalid($result->run, 'The reply was too long or cut off.');
 
             return null;
         }
+
+        return $reply;
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────
@@ -178,14 +162,14 @@ PROMPT;
         $history = $previous->map(function (Message $msg) {
             return [
                 'role' => $msg->direction === 'inbound' ? 'user' : 'assistant',
-                'content' => $msg->body,
+                'content' => mb_substr((string) $msg->body, 0, 2000),
             ];
         })->toArray();
 
         // Append the current inbound message
         $history[] = [
             'role' => 'user',
-            'content' => $currentMessage->body,
+            'content' => mb_substr((string) $currentMessage->body, 0, 4000),
         ];
 
         return $history;

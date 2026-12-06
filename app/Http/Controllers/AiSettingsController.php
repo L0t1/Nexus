@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiRun;
+use App\Models\Merchant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,6 +44,7 @@ class AiSettingsController extends Controller
                 'limit' => $limit,          // null = unlimited
                 'remaining' => $remaining,       // null = unlimited
             ],
+            'runs' => $this->runSummary($merchant),
         ]);
     }
 
@@ -83,5 +87,21 @@ class AiSettingsController extends Controller
         $status = $merchant->ai_enabled ? 'enabled' : 'disabled';
 
         return back()->with('success', "AI auto-reply {$status}.");
+    }
+
+    /** This month's AI calls in the merchant's time zone: counts, failures and estimated cost. */
+    private function runSummary(Merchant $merchant): array
+    {
+        $since = now($merchant->timezone())->startOfMonth()->utc();
+        $runs = AiRun::where('merchant_id', $merchant->id)->where('created_at', '>=', $since);
+
+        return [
+            'by_purpose' => (clone $runs)->selectRaw('purpose, count(*) as total, sum(case when status = ? then 1 else 0 end) as succeeded', ['succeeded'])
+                ->groupBy('purpose')->get()->mapWithKeys(fn ($r) => [$r->purpose => ['total' => (int) $r->total, 'succeeded' => (int) $r->succeeded]]),
+            'failed' => (clone $runs)->where('status', '!=', 'succeeded')->count(),
+            'tokens' => (int) (clone $runs)->sum(DB::raw('input_tokens + output_tokens')),
+            'cost_usd' => round((float) (clone $runs)->sum('cost_usd'), 4),
+            'recent_errors' => (clone $runs)->whereNotNull('error')->latest('id')->limit(3)->get(['purpose', 'status', 'error', 'created_at']),
+        ];
     }
 }

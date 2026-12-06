@@ -2,77 +2,124 @@
 
 namespace App\Services;
 
+use App\Ai\OpenAiClient;
 use App\Models\Message;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class AiExtractionService
 {
+    /** Bump when the prompt or schema changes, so runs can be compared. */
+    public const PROMPT_VERSION = 'extraction-2026-12-v2';
+
+    public function __construct(private OpenAiClient $ai) {}
+
     /**
-     * Extract order-related data from a chat message using an LLM.
+     * Extract order details from a customer message. Uses the AI model when
+     * configured and the merchant has credits, with a strict JSON schema and
+     * server-side validation; otherwise, or when the model's answer is
+     * unusable, falls back to simple pattern matching.
      */
     public function extractOrderData(Message $message): void
     {
-        $apiKey = config('services.openai.api_key');
-
-        if (! $apiKey) {
-            // Fallback: basic regex extraction when no API key configured
-            $this->extractWithRegex($message);
-
-            return;
-        }
-
         $merchant = $message->conversation?->merchant;
-        if ($merchant && ! $merchant->canSendAiReply()) {
-            Log::info('AI extraction skipped: merchant quota exceeded', ['merchant_id' => $merchant->id]);
+
+        if (! OpenAiClient::configured() || ! $merchant || ! $merchant->canRunAiExtraction() || blank($message->body)) {
             $this->extractWithRegex($message);
 
             return;
         }
 
-        try {
-            $response = Http::withToken($apiKey)
-                ->timeout(15)
-                ->post('https://api.openai.com/v1/chat/completions', [
-                    'model' => config('services.openai.extraction_model', 'gpt-4.1-nano'),
-                    'messages' => [
-                        [
-                            'role' => 'system',
-                            'content' => $this->getSystemPrompt(),
-                        ],
-                        [
-                            'role' => 'user',
-                            'content' => $message->body,
-                        ],
-                    ],
-                    'response_format' => ['type' => 'json_object'],
-                    'temperature' => 0.1,
-                    'max_tokens' => 500,
-                ]);
+        $result = $this->ai->chat($merchant, 'extraction', (string) config('services.openai.extraction_model', 'gpt-4.1-nano'), self::PROMPT_VERSION, [
+            ['role' => 'system', 'content' => $this->getSystemPrompt()],
+            ['role' => 'user', 'content' => mb_substr((string) $message->body, 0, 4000)],
+        ], [
+            'response_format' => ['type' => 'json_schema', 'json_schema' => ['name' => 'order_extraction', 'strict' => true, 'schema' => self::schema()]],
+            'temperature' => 0.1,
+            'max_tokens' => 500,
+        ], ['conversation_id' => $message->conversation_id, 'message_id' => $message->id]);
 
-            if ($response->successful()) {
-                $data = json_decode($response->json('choices.0.message.content'), true);
-
-                if ($data && $this->hasUsefulData($data)) {
-                    $merchant = $message->conversation?->merchant;
-                    if ($merchant) {
-                        $merchant->consumeAiCredits(1);
-                    }
-
-                    $message->update([
-                        'ai_extraction' => $data,
-                        'is_ai_processed' => true,
-                    ]);
-                }
-            } else {
-                Log::warning('OpenAI API error', ['status' => $response->status(), 'response' => $response->body()]);
-                $this->extractWithRegex($message);
-            }
-        } catch (\Exception $e) {
-            Log::warning('AI extraction failed', ['error' => $e->getMessage(), 'message_id' => $message->id]);
-            // Fallback to regex
+        if (! $result->ok()) {
             $this->extractWithRegex($message);
+
+            return;
         }
+
+        $data = $this->validated($result->content);
+        if ($data === null) {
+            $this->ai->invalid($result->run, 'The answer did not match the extraction schema.');
+            $this->extractWithRegex($message);
+
+            return;
+        }
+
+        // A valid answer used the provider, so it counts against the credits.
+        $merchant->consumeAiCredits(1);
+
+        if ($this->hasUsefulData($data)) {
+            $message->update(['ai_extraction' => $data + ['source' => 'ai'], 'is_ai_processed' => true]);
+        }
+    }
+
+    /** JSON schema the model must follow (OpenAI structured outputs, strict mode). */
+    public static function schema(): array
+    {
+        $text = ['type' => ['string', 'null']];
+
+        return [
+            'type' => 'object',
+            'additionalProperties' => false,
+            'required' => ['customer_name', 'phone_number', 'city', 'neighborhood', 'street_address', 'product_intent', 'quantity', 'has_order_intent'],
+            'properties' => [
+                'customer_name' => $text,
+                'phone_number' => $text,
+                'city' => $text,
+                'neighborhood' => $text,
+                'street_address' => $text,
+                'product_intent' => $text,
+                'quantity' => ['type' => ['integer', 'null']],
+                'has_order_intent' => ['type' => 'boolean'],
+            ],
+        ];
+    }
+
+    /**
+     * Never trust the model's output: check types and lengths, and drop
+     * values that cannot be right.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function validated(?string $json): ?array
+    {
+        $data = json_decode((string) $json, true);
+        if (! is_array($data)) {
+            return null;
+        }
+
+        $validator = Validator::make($data, [
+            'customer_name' => 'present|nullable|string|max:120',
+            'phone_number' => 'present|nullable|string|max:40',
+            'city' => 'present|nullable|string|max:120',
+            'neighborhood' => 'present|nullable|string|max:120',
+            'street_address' => 'present|nullable|string|max:300',
+            'product_intent' => 'present|nullable|string|max:200',
+            'quantity' => 'present|nullable|integer',
+            'has_order_intent' => 'required|boolean',
+        ]);
+        if ($validator->fails()) {
+            return null;
+        }
+
+        $clean = collect($validator->validated())->map(fn ($v) => is_string($v) ? (trim($v) ?: null) : $v)->all();
+
+        // A phone number needs at least six digits; quantities stay sensible.
+        if ($clean['phone_number'] !== null && strlen(preg_replace('/\D+/', '', $clean['phone_number'])) < 6) {
+            $clean['phone_number'] = null;
+        }
+        if ($clean['quantity'] !== null && ($clean['quantity'] < 1 || $clean['quantity'] > 100)) {
+            $clean['quantity'] = null;
+        }
+
+        return $clean;
     }
 
     /**
@@ -134,7 +181,7 @@ class AiExtractionService
 
         if (! empty($data)) {
             $message->update([
-                'ai_extraction' => $data,
+                'ai_extraction' => $data + ['source' => 'rules'],
                 'is_ai_processed' => true,
             ]);
         }

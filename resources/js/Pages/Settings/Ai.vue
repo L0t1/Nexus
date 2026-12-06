@@ -50,6 +50,31 @@
               </span>
             </div>
           </div>
+
+          <!-- What the AI did this month -->
+          <div class="px-6 pb-5">
+            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="rounded-xl bg-white/[0.03] p-3">
+                <dt class="text-[11px] text-nexus-500">{{ $t('aiAssistant.runsReplies') }}</dt>
+                <dd class="text-lg font-bold text-nexus-100">{{ runs.by_purpose?.reply?.succeeded ?? 0 }}</dd>
+              </div>
+              <div class="rounded-xl bg-white/[0.03] p-3">
+                <dt class="text-[11px] text-nexus-500">{{ $t('aiAssistant.runsExtractions') }}</dt>
+                <dd class="text-lg font-bold text-nexus-100">{{ runs.by_purpose?.extraction?.succeeded ?? 0 }}</dd>
+              </div>
+              <div class="rounded-xl bg-white/[0.03] p-3">
+                <dt class="text-[11px] text-nexus-500">{{ $t('aiAssistant.runsFailed') }}</dt>
+                <dd class="text-lg font-bold" :class="runs.failed ? 'text-accent-amber' : 'text-nexus-100'">{{ runs.failed }}</dd>
+              </div>
+              <div class="rounded-xl bg-white/[0.03] p-3">
+                <dt class="text-[11px] text-nexus-500">{{ $t('aiAssistant.runsTokens') }}</dt>
+                <dd class="text-lg font-bold text-nexus-100">{{ Number(runs.tokens).toLocaleString() }}</dd>
+              </div>
+            </dl>
+            <ul v-if="runs.recent_errors?.length" class="mt-3 space-y-1">
+              <li v-for="(e, i) in runs.recent_errors" :key="i" class="text-[11px] text-nexus-500">{{ e.purpose }} · {{ e.error }}</li>
+            </ul>
+          </div>
         </div>
 
         <!-- ── Business Info Form ──────────────────────────────── -->
@@ -176,6 +201,7 @@ const props = defineProps({
   ai_enabled:  { type: Boolean, default: false },
   ai_settings: { type: Object,  default: () => ({}) },
   usage:       { type: Object,  default: () => ({ used: 0, limit: null, remaining: null }) },
+  runs:        { type: Object,  default: () => ({ by_purpose: {}, failed: 0, tokens: 0, cost_usd: 0, recent_errors: [] }) },
 });
 
 const aiEnabled = ref(props.ai_enabled);

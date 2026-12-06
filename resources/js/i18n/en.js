@@ -480,6 +480,10 @@ export default {
     autoOrderDesc2: 'for you to review. Go to',
     orders: 'Orders',
     autoOrderDesc3: 'to confirm or edit before dispatching.',
+    runsReplies: 'Replies written',
+    runsExtractions: 'Messages read for orders',
+    runsFailed: 'Failed or rejected',
+    runsTokens: 'Tokens used',
   },
 
   // ─── Analytics ────────────────────────────────────
